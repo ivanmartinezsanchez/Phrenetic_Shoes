@@ -1,10 +1,11 @@
+from decimal import Decimal
 from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import func, select
 
-from app.modelos import Cliente
+from app.modelos import Cliente, DetallePedido, Pedido, Producto, Variante
 from app.services import clientes as client_service
 
 
@@ -296,3 +297,205 @@ def test_client_read_endpoints_are_documented(client):
     assert parameters["limit"]["schema"]["default"] == 20
     assert parameters["limit"]["schema"]["maximum"] == 100
     assert {"200", "404", "422"}.issubset(individual["responses"])
+
+@pytest.mark.parametrize(
+    "phone_fields, expected_phone",
+    [
+        ({}, None),
+        ({"telefono": None}, None),
+        ({"telefono": "  +34 699 000 000  "}, "+34 699 000 000"),
+    ],
+)
+def test_replace_client_validates_and_persists(
+    client, db_session, stored_clients, phone_fields, expected_phone
+):
+    original = stored_clients[0]
+    email = f"actualizado-{uuid4()}@example.com"
+    response = client.put(
+        f"/clientes/{original['id']}",
+        json={"nombre": "  Nombre actualizado  ", "email": f" {email.upper()} ", **phone_fields},
+    )
+
+    assert response.status_code == 200
+    expected = {
+        "id": original["id"],
+        "nombre": "Nombre actualizado",
+        "email": email,
+        "telefono": expected_phone,
+        "activo": True,
+    }
+    assert response.json() == expected
+    assert client.get(f"/clientes/{original['id']}").json() == expected
+    assert db_session.get(Cliente, original["id"]).email == email
+
+
+def test_replace_client_can_keep_its_own_email(client, stored_clients):
+    original = stored_clients[0]
+    response = client.put(
+        f"/clientes/{original['id']}",
+        json={"nombre": "Nombre corregido", "email": original["email"].upper()},
+    )
+    assert response.status_code == 200
+    assert response.json()["email"] == original["email"]
+
+
+def test_duplicate_update_rolls_back_all_changes(
+    client, stored_clients, monkeypatch
+):
+    logger = Mock()
+    monkeypatch.setattr(client_service, "logger", logger)
+    original = stored_clients[0]
+    response = client.put(
+        f"/clientes/{original['id']}",
+        json={
+            "nombre": "Cambio que debe revertirse",
+            "email": stored_clients[1]["email"].upper(),
+            "telefono": "699999999",
+        },
+    )
+
+    assert response.status_code == 409
+    assert client.get(f"/clientes/{original['id']}").json() == original
+    logger.info.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"nombre": ""},
+        {"nombre": "   "},
+        {"nombre": None},
+        {"email": "correo-invalido"},
+        {"email": None},
+        {"telefono": ""},
+        {"telefono": "1" * 31},
+        {"activo": True},
+        {"id": 999},
+    ],
+)
+def test_invalid_update_preserves_record(client, stored_clients, changes):
+    original = stored_clients[0]
+    response = client.put(
+        f"/clientes/{original['id']}",
+        json={
+            "nombre": original["nombre"],
+            "email": original["email"],
+            "telefono": original["telefono"],
+            **changes,
+        },
+    )
+    assert response.status_code == 422
+    assert client.get(f"/clientes/{original['id']}").json() == original
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{}, {"nombre": "Falta correo"}, {"email": "falta-nombre@example.com"}],
+)
+def test_replace_requires_name_and_email(client, stored_clients, payload):
+    original = stored_clients[0]
+    response = client.put(f"/clientes/{original['id']}", json=payload)
+    assert response.status_code == 422
+    assert client.get(f"/clientes/{original['id']}").json() == original
+
+
+def test_editing_inactive_client_keeps_inactive_state(client, stored_clients):
+    original = stored_clients[1]
+    response = client.put(
+        f"/clientes/{original['id']}",
+        json={"nombre": "Inactivo corregido", "email": original["email"]},
+    )
+    assert response.status_code == 200
+    assert response.json()["activo"] is False
+
+
+def test_deactivation_is_idempotent_and_still_queryable(
+    client, db_session, stored_clients, monkeypatch
+):
+    logger = Mock()
+    monkeypatch.setattr(client_service, "logger", logger)
+    original = stored_clients[0]
+    expected = {**original, "activo": False}
+
+    first = client.delete(f"/clientes/{original['id']}")
+    repeated = client.delete(f"/clientes/{original['id']}")
+
+    assert first.status_code == repeated.status_code == 200
+    assert first.json() == repeated.json() == expected
+    assert client.get(f"/clientes/{original['id']}").json() == expected
+    assert db_session.get(Cliente, original["id"]).activo is False
+    inactive = client.get("/clientes", params={"activo": "false"}).json()
+    assert inactive["total"] == 2
+    assert original["id"] in [item["id"] for item in inactive["items"]]
+    logger.info.assert_called_once_with("Cliente desactivado")
+
+
+def test_deactivation_preserves_order_history_and_stock(
+    client, db_session, stored_clients
+):
+    original = stored_clients[0]
+    product = Producto(nombre="Varela", precio=Decimal("49.90"))
+    variant = Variante(producto=product, talla="38", color="verde", stock=3)
+    order = Pedido(cliente_id=original["id"])
+    detail = DetallePedido(
+        pedido=order, variante=variant, cantidad=2, precio_unitario=Decimal("49.90")
+    )
+    db_session.add(detail)
+    db_session.commit()
+    order_id, detail_id, variant_id = order.id, detail.id, variant.id
+    db_session.expunge_all()
+
+    response = client.delete(f"/clientes/{original['id']}")
+
+    assert response.status_code == 200
+    assert response.json()["activo"] is False
+    saved_order = db_session.get(Pedido, order_id)
+    saved_detail = db_session.get(DetallePedido, detail_id)
+    assert saved_order.cliente_id == original["id"]
+    assert saved_order.estado == "pendiente"
+    assert saved_detail.pedido_id == order_id
+    assert saved_detail.cantidad == 2
+    assert saved_detail.precio_unitario == Decimal("49.90")
+    assert db_session.get(Variante, variant_id).stock == 3
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+def test_mutating_missing_client_returns_404(client, method):
+    kwargs = {}
+    if method == "put":
+        kwargs["json"] = {"nombre": "Cliente ficticio", "email": "nuevo@example.com"}
+    response = getattr(client, method)("/clientes/9223372036854775807", **kwargs)
+    assert response.status_code == 404
+    assert response.json() == {"detail": "El cliente no existe"}
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+@pytest.mark.parametrize("client_id", ["abc", "0", "-1", "9223372036854775808"])
+def test_invalid_id_in_client_mutation(client, method, client_id):
+    kwargs = {}
+    if method == "put":
+        kwargs["json"] = {"nombre": "Cliente ficticio", "email": "nuevo@example.com"}
+    response = getattr(client, method)(f"/clientes/{client_id}", **kwargs)
+    assert response.status_code == 422
+
+
+def test_update_success_logs_event_only(client, stored_clients, monkeypatch):
+    logger = Mock()
+    monkeypatch.setattr(client_service, "logger", logger)
+    original = stored_clients[0]
+    response = client.put(
+        f"/clientes/{original['id']}",
+        json={"nombre": "Dato personal de prueba", "email": original["email"]},
+    )
+    assert response.status_code == 200
+    logger.info.assert_called_once_with("Cliente actualizado")
+
+
+def test_client_mutations_are_documented(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    methods = paths["/clientes/{cliente_id}"]
+    assert {"200", "404", "409", "422"}.issubset(methods["put"]["responses"])
+    assert {"200", "404", "422"}.issubset(methods["delete"]["responses"])
+    assert methods["put"]["requestBody"]["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ClienteCreate"
+    }
