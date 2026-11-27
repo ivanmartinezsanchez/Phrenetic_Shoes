@@ -1,14 +1,29 @@
 """Aplicación HTTP de Zapatería Phrenetic."""
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.utils.exceptions import register_exception_handlers
+from app.utils.logger import configure_logging
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger = configure_logging()
+    logger.info("Aplicación iniciada")
+
+    try:
+        yield
+    finally:
+        logger.info("Aplicación detenida")
 
 
 app = FastAPI(
     title="Zapatería Phrenetic",
     description="API de catálogo, clientes, pedidos y existencias.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 register_exception_handlers(app)

@@ -3,6 +3,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
+from app.utils.logger import log_http_error
+
 
 class ResourceNotFoundError(Exception):
     """El recurso solicitado no existe."""
@@ -18,6 +20,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         request: Request,
         error: ResourceNotFoundError,
     ) -> JSONResponse:
+        log_http_error(request, 404, "Recurso inexistente")
         return JSONResponse(
             status_code=404,
             content={"detail": str(error)},
@@ -28,6 +31,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         request: Request,
         error: ResourceConflictError,
     ) -> JSONResponse:
+        log_http_error(request, 409, "Conflicto de operación")
         return JSONResponse(
             status_code=409,
             content={"detail": str(error)},
@@ -38,6 +42,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         request: Request,
         error: RequestValidationError,
     ) -> JSONResponse:
+        log_http_error(request, 422, "Validación rechazada")
         details = [
             {
                 "loc": list(issue["loc"]),
@@ -63,6 +68,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             getattr(error.orig, "sqlstate", None),
             (500, "Error interno del servidor"),
         )
+        log_http_error(request, status_code, "Restricción de datos")
         return JSONResponse(status_code=status_code, content={"detail": detail})
 
     @app.exception_handler(Exception)
@@ -70,6 +76,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         request: Request,
         error: Exception,
     ) -> JSONResponse:
+        log_http_error(request, 500, "Fallo inesperado")
         return JSONResponse(
             status_code=500,
             content={"detail": "Error interno del servidor"},
