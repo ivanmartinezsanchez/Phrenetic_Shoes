@@ -40,3 +40,23 @@ def get_client(session: Session, client_id: int) -> Cliente:
     if client is None:
         raise ResourceNotFoundError("El cliente no existe")
     return client
+
+def update_client(
+    session: Session, client_id: int, data: ClienteCreate
+) -> Cliente:
+    client = get_client(session, client_id)
+    client.nombre = data.nombre
+    client.email = data.email
+    client.telefono = data.telefono
+    session.commit()
+    logger.info("Cliente actualizado")
+    return client
+
+
+def deactivate_client(session: Session, client_id: int) -> Cliente:
+    client = get_client(session, client_id)
+    if client.activo:
+        client.activo = False
+        session.commit()
+        logger.info("Cliente desactivado")
+    return client

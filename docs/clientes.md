@@ -66,7 +66,7 @@ La sesión se revierte ante un fallo y permite atender la siguiente petición.
 ## Cómo se organiza el código
 
 - app/schemas/cliente.py valida la entrada y define los campos de salida.
-- app/services/clientes.py crea el modelo, confirma la transacción y registra el éxito.
+- app/services/clientes.py implementa las altas, consultas, actualizaciones y bajas lógicas.
 - app/api/clientes.py define POST /clientes y su respuesta 201.
 - app/api/routes.py reúne las rutas que se incorporan desde app/main.py.
 - Los errores comunes y la sesión se reutilizan de la infraestructura del proyecto.
@@ -133,3 +133,60 @@ El alta sigue validando el formato del correo mediante ClienteCreate.
 Las pruebas de consulta incluyen filtros, límites, orden, páginas vacías, total,
 IDs inválidos e inexistentes y registros anteriores. Cada caso se aísla en
 phrenetic_test.
+
+## Actualizar un cliente
+
+En Swagger, abrir PUT /clientes/{cliente_id}, pulsar Try it out e introducir
+el identificador de un cliente ficticio que exista.
+
+PUT sustituye los datos de contacto completos. Enviar nombre y correo en cada
+petición. El teléfono puede incluirse, enviarse como null u omitirse.
+Omitirlo lo deja vacío.
+
+~~~json
+{
+  "nombre": "Cliente actualizado",
+  "email": "cliente.actualizado@example.com",
+  "telefono": "+34 699 000 000"
+}
+~~~
+
+El resultado esperado es 200 con los datos guardados.
+El correo se normaliza igual que en el alta. Puede conservarse el mismo correo
+del cliente. Usar el correo de otro cliente produce 409 y revierte la operación
+completa, incluido cualquier cambio de nombre o teléfono.
+Los datos inválidos producen 422 y un ID inexistente produce 404.
+
+El servidor controla id y activo. Se pueden corregir datos de contacto de un
+cliente inactivo, que se sigue mostrando con activo=false.
+
+## Desactivar un cliente
+
+En Swagger, abrir DELETE /clientes/{cliente_id}, pulsar Try it out, introducir
+el ID de un cliente ficticio y ejecutar.
+
+La respuesta 200 devuelve el cliente con activo=false.
+La fila conserva su relación con pedidos y detalles anteriores.
+El stock de las variantes se gestiona en las operaciones de pedidos y existencias.
+
+Repetir DELETE devuelve 200 con el cliente ya inactivo.
+GET por ID permite seguir consultándolo, y el filtro activo=false lo incluye.
+El correo permanece reservado por la restricción de unicidad.
+Un ID inexistente produce 404.
+
+Cada modificación válida se confirma en una transacción.
+El evento Cliente actualizado se registra después de guardar.
+Cliente desactivado se registra cuando se cambia el estado de activo a inactivo.
+
+## Pruebas de modificación
+
+La suite de clientes comprueba actualización con teléfono omitido, null o texto,
+correo propio, correo duplicado y reversión de todos los campos, entrada inválida,
+clientes activos e inactivos, repetición de la baja y conservación del historial.
+
+~~~bash
+python -m pytest app/tests -q
+~~~
+
+Las pruebas preparan clientes y pedidos ficticios en phrenetic_test y revierten
+sus registros al terminar.

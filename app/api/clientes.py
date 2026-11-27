@@ -6,7 +6,13 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_db
 from app.modelos import Cliente
 from app.schemas.cliente import ClienteCreate, ClientePage, ClienteRead
-from app.services.clientes import create_client, get_client, list_clients
+from app.services.clientes import (
+    create_client,
+    deactivate_client,
+    get_client,
+    list_clients,
+    update_client,
+)
 
 router = APIRouter(prefix="/clientes", tags=["Clientes"])
 
@@ -58,3 +64,40 @@ def read_client(
     session: Annotated[Session, Depends(get_db)],
 ) -> Cliente:
     return get_client(session, cliente_id)
+
+@router.put(
+    "/{cliente_id}",
+    response_model=ClienteRead,
+    summary="Actualizar los datos de un cliente",
+    description=(
+        "Sustituye nombre, correo y teléfono. Nombre y correo son obligatorios. "
+        "Omitir teléfono lo deja vacío. El servidor controla el ID y el estado activo."
+    ),
+    responses={
+        404: {"description": "El cliente no existe."},
+        409: {"description": "El correo ya está registrado por otro cliente."},
+    },
+)
+def replace_client(
+    cliente_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    data: ClienteCreate,
+    session: Annotated[Session, Depends(get_db)],
+) -> Cliente:
+    return update_client(session, cliente_id, data)
+
+
+@router.delete(
+    "/{cliente_id}",
+    response_model=ClienteRead,
+    summary="Desactivar un cliente",
+    description=(
+        "Realiza una baja lógica mediante activo=false y conserva el historial. "
+        "Repetir la operación devuelve el cliente ya inactivo."
+    ),
+    responses={404: {"description": "El cliente no existe."}},
+)
+def disable_client(
+    cliente_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    session: Annotated[Session, Depends(get_db)],
+) -> Cliente:
+    return deactivate_client(session, cliente_id)
