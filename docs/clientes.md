@@ -1,4 +1,4 @@
-# Registrar clientes
+# Clientes
 
 ## Preparación
 
@@ -85,3 +85,51 @@ app/tests/test_clientes.py comprueba altas con teléfono omitido, null o texto,
 normalización, persistencia, límites de longitud, correo duplicado y recuperación
 de la sesión, datos inválidos, campos adicionales y documentación OpenAPI.
 Todas las peticiones de esta suite utilizan phrenetic_test y revierten sus datos.
+
+## Consultar clientes
+
+En Swagger, desplegar GET /clientes y pulsar Try it out.
+Los parámetros son opcionales:
+
+| Parámetro | Valor por defecto | Regla |
+|---|---|---|
+| limit | 20 | Entre 1 y 100 registros por página. |
+| offset | 0 | Número de coincidencias que se saltan, entre 0 y 9223372036854775807. |
+| activo | Sin filtro | true para activos, false para inactivos. Omitir para incluir ambos. |
+
+Los resultados se ordenan por ID ascendente.
+La respuesta incluye items, total, limit y offset.
+total cuenta todas las coincidencias del filtro, antes de aplicar la página.
+Una lista vacía devuelve items vacío y total cero.
+Una página posterior al último resultado conserva el total de coincidencias.
+
+Ejemplos de consulta:
+
+~~~text
+GET /clientes?limit=2&offset=0
+GET /clientes?limit=2&offset=2
+GET /clientes?activo=true
+GET /clientes?activo=false
+~~~
+
+Para avanzar de página, sumar limit a offset.
+Los parámetros fuera de rango o con tipo incorrecto producen 422.
+
+## Consultar un cliente por ID
+
+Desplegar GET /clientes/{cliente_id} en Swagger.
+Copiar un id del listado, introducirlo y pulsar Execute.
+La respuesta 200 incluye id, nombre, email, telefono y activo.
+Se pueden consultar clientes activos e inactivos.
+
+El identificador debe ser entero positivo dentro del rango BIGINT de PostgreSQL.
+Un ID válido que no exista devuelve 404 con El cliente no existe.
+Un valor inválido produce 422.
+
+Las consultas muestran los valores guardados. Esto permite revisar datos anteriores,
+incluido un correo introducido por SQL con un formato que requiera corrección.
+El alta sigue validando el formato del correo mediante ClienteCreate.
+
+Las pruebas de consulta incluyen filtros, límites, orden, páginas vacías, total,
+IDs inválidos e inexistentes y registros anteriores. Cada caso se aísla en
+phrenetic_test.

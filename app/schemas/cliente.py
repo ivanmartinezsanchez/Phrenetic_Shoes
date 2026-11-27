@@ -45,6 +45,13 @@ class ClienteRead(BaseModel):
 
     id: int
     nombre: str
-    email: EmailStr
+    email: str
     telefono: str | None
     activo: bool
+
+
+class ClientePage(BaseModel):
+    items: list[ClienteRead]
+    total: int
+    limit: int
+    offset: int
