@@ -53,6 +53,8 @@ La preparación crea phrenetic_test con su esquema. La suite comprueba API, conf
 
 ## Documentación
 
+- [Guía de respuestas y errores HTTP](docs/errores-http.md).
+
 - [Crear la base y comprobar restricciones](database/README.md).
 - [Diagrama y diccionario](docs/modelo-datos/README.md).
 - [Diagrama SVG](docs/modelo-datos/diagrama-zapateria.svg).
