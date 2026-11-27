@@ -1,0 +1,62 @@
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from app.api.dependencies import get_db
+from app.config.settings import Settings
+from app.db.testing import get_test_database_url, verify_test_connection
+from app.main import app
+
+
+@pytest.fixture(scope="session")
+def test_engine():
+    engine = create_engine(
+        get_test_database_url(Settings()),
+        pool_pre_ping=True,
+        hide_parameters=True,
+        connect_args={"connect_timeout": 5},
+    )
+    try:
+        yield engine
+    finally:
+        engine.dispose()
+
+
+@pytest.fixture
+def db_session(test_engine):
+    with test_engine.connect() as connection:
+        with connection.begin() as transaction:
+            verify_test_connection(connection)
+            session = Session(
+                bind=connection,
+                join_transaction_mode="create_savepoint",
+                autoflush=False,
+                expire_on_commit=False,
+            )
+            try:
+                yield session
+            finally:
+                session.close()
+                transaction.rollback()
+
+
+@pytest.fixture
+def client(db_session):
+    def override_get_db():
+        try:
+            yield db_session
+        except Exception:
+            db_session.rollback()
+            raise
+
+    previous = app.dependency_overrides.get(get_db)
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        if previous is None:
+            app.dependency_overrides.pop(get_db, None)
+        else:
+            app.dependency_overrides[get_db] = previous

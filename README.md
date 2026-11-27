@@ -42,13 +42,14 @@ La descripción OpenAPI se puede consultar en http://127.0.0.1:8010/openapi.json
 Para detener el servidor, pulsar Ctrl+C en esa terminal.
 El endpoint /health comprueba la respuesta de la aplicación.
 
-## Ejecutar las pruebas iniciales
+## Ejecutar las pruebas
 
 Desde la raíz del proyecto:
 
+    .venv/Scripts/python.exe -m app.db.prepare_tests
     .venv/Scripts/python.exe -m pytest app/tests -q
 
-El caso inicial comprueba /health, Swagger y OpenAPI.
+La preparación crea phrenetic_test con su esquema. La suite comprueba API, configuración, conexión y aislamiento de sesiones. Consulta [la guía de pruebas](docs/pruebas.md).
 
 ## Documentación
 
