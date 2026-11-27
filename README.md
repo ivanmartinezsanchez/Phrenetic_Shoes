@@ -4,7 +4,7 @@ Proyecto individual de **Iván Martínez Sánchez** para el Bootcamp de Intelige
 
 API de clientes, catálogo, variantes por talla y color, pedidos y existencias.
 El punto de partida incluye esquema SQL, ejemplos, pruebas de restricciones y diagrama.
-La API está pendiente de implementación.
+La aplicación mínima responde en /health y ofrece Swagger. Las operaciones de la tienda están pendientes.
 
 ## Catálogo
 
@@ -28,6 +28,27 @@ Desde la raíz ejecutar, en orden:
 
 En VS Code seleccionar el intérprete .venv/Scripts/python.exe.
 La configuración de ejemplo está en .env.example. Copiarla a .env y completar valores locales.
+
+## Arrancar la API
+
+Desde la raíz del proyecto, ejecutar:
+
+    .venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8010
+
+Mantener la terminal abierta y acceder a http://127.0.0.1:8010/docs.
+Desplegar GET /health, pulsar Try it out y Execute.
+El resultado esperado es HTTP 200 y {"status":"ok"}.
+La descripción OpenAPI se puede consultar en http://127.0.0.1:8010/openapi.json.
+Para detener el servidor, pulsar Ctrl+C en esa terminal.
+El endpoint /health comprueba la respuesta de la aplicación.
+
+## Ejecutar las pruebas iniciales
+
+Desde la raíz del proyecto:
+
+    .venv/Scripts/python.exe -m pytest app/tests -q
+
+El caso inicial comprueba /health, Swagger y OpenAPI.
 
 ## Documentación
 
@@ -53,4 +74,4 @@ El enunciado procede de [Factoria F5 Madrid](https://github.com/Factoria-F5-madr
 
 ## Comprobaciones iniciales
 
-Esquema, ejemplos y ocho pruebas de restricciones comprobados en PostgreSQL 18.6 temporal. Recuentos 2/3/6/0/0 y SKU VAR, WAVE y MON verificados. La creación en tu servidor local se realiza desde pgAdmin siguiendo database/README.md.
+Esquema, ejemplos y ocho pruebas de restricciones comprobados en PostgreSQL 18.6 temporal. Recuentos 2/3/6/0/0 y SKU VAR, WAVE y MON verificados. La base local phrenetic_dev ya se creó y se verificó en PostgreSQL 18.6 con los mismos recuentos y las pruebas SQL completas. Para reproducirla en otra instalación, seguir database/README.md.
