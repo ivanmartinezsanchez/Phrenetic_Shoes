@@ -75,4 +75,3 @@ Dos semanas.
 - Implementar tests de calidad
 - Gestionar equipos técnicos
 - Configura y automatiza su entorno de trabajo
-
