@@ -118,3 +118,55 @@ python -m pytest app/tests -q
 Las pruebas de test_connection.py utilizan dobles de conexión y sesión para
 comprobar configuración, cierre y rollback, sin escribir en la base de desarrollo.
 La infraestructura de integración PostgreSQL exclusiva de tests se prepara en #9.
+
+## Modelos SQLAlchemy
+
+app/db/base.py define Base, que reúne los metadatos de las cinco tablas.
+Los modelos se importan desde app.modelos. Cada archivo representa una tabla:
+
+| Clase | Tabla |
+|---|---|
+| Cliente | clientes |
+| Producto | productos |
+| Variante | variantes |
+| Pedido | pedidos |
+| DetallePedido | detalles_pedido |
+
+Mapped describe el tipo de un atributo y mapped_column representa su columna.
+relationship permite recorrer las relaciones, por ejemplo variante.producto,
+producto.variantes, cliente.pedidos y pedido.detalles. Esas colecciones se consultan
+mientras la sesión está abierta.
+
+Los identificadores usan Identity(always=True). Los precios usan Numeric(10, 2)
+y valores Decimal. Teléfono, marca y descripción admiten NULL.
+Variante.sku utiliza FetchedValue para recuperar el valor que genera el trigger
+SQL. La función y el trigger se instalan mediante 001_esquema.sql.
+
+Las relaciones de padre a hijos usan passive_deletes="all" para que PostgreSQL
+aplique sus claves foráneas RESTRICT al intentar borrar registros referenciados.
+La API aplicará desactivación para clientes y catálogo y cancelación para pedidos.
+
+Desde Git Bash, en la raíz y con el entorno activado, consultar una variante:
+
+~~~bash
+python - <<'PY'
+from sqlalchemy import select
+from app.db.session import get_session_factory
+from app.modelos import Variante
+
+with get_session_factory()() as session:
+    variante = session.scalar(
+        select(Variante).where(Variante.sku == "VAR-36-VER")
+    )
+    print(variante.sku, variante.producto.nombre, variante.producto.precio)
+PY
+~~~
+
+Con el catálogo inicial se obtiene VAR-36-VER, Varela y 49.90.
+El esquema se prepara mediante SQL. La aplicación utiliza los metadatos para
+consultar y persistir sobre las tablas existentes.
+
+La verificación de esta entrega contrastó columnas, tipos, nulabilidad e identidad
+con phrenetic_dev mediante lectura. En PostgreSQL temporal se comprobó también
+inserción de variante con SKU generado, valores por defecto, pedido con detalle,
+precio histórico y rechazo de borrado de un producto referenciado.
