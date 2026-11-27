@@ -73,3 +73,48 @@ El esquema no garantiza por sí solo pedidos con al menos una línea, precios co
 Completar no descuenta otra vez. Cancelar solo pedidos pendientes y reponer stock una sola vez requiere una transacción y control de concurrencia. Los reintentos de creación también necesitan una decisión de idempotencia. Reposiciones y ajustes guardan stock actual, sin historial de movimientos.
 
 Estos recorridos se implementarán y probarán después. No hay todavía endpoints funcionales, tests de API ni conexión de la aplicación a PostgreSQL verificados.
+
+## Conectar la aplicación a PostgreSQL
+
+Desde la raíz de Zapateria_Phrenetic, completar el archivo local .env con DB_HOST,
+DB_PORT, DB_NAME, DB_USER y DB_PASSWORD. La base de desarrollo es phrenetic_dev.
+DB_PASSWORD debe contener la contraseña local del usuario seleccionado.
+La plantilla .env.example se comparte con valores ficticios.
+
+app/db/session.py utiliza Settings para leer esos valores. URL.create construye
+la dirección PostgreSQL con Psycopg y admite caracteres especiales en la contraseña.
+get_engine crea y conserva el motor cuando se solicita por primera vez.
+pool_pre_ping comprueba las conexiones reutilizadas y connect_timeout limita
+la espera de conexión. hide_parameters oculta parámetros en los mensajes SQL.
+
+get_session_factory conserva la fábrica, que crea una sesión nueva para cada uso.
+app/api/dependencies.py proporciona get_db a las rutas mediante Depends.
+Al terminar una petición cierra su sesión y, si falla, ejecuta rollback.
+Cada operación de escritura decide cuándo confirmar su transacción completa.
+Un pedido con varias líneas y cambios de stock se confirmará en un único commit.
+
+Desde Git Bash en la raíz, con el entorno activado, comprobar la conexión:
+
+~~~bash
+python - <<'PY'
+from sqlalchemy import text
+from app.db.session import get_engine
+
+with get_engine().connect() as connection:
+    print(connection.execute(text("SELECT 1")).scalar_one())
+    print(connection.execute(text("SELECT current_database()")).scalar_one())
+PY
+~~~
+
+El resultado esperado es 1 y phrenetic_dev. Las tablas y los datos se preparan
+con los scripts SQL de esta guía antes de la conexión de la aplicación.
+
+Para probar la aplicación y la gestión de sesiones:
+
+~~~bash
+python -m pytest app/tests -q
+~~~
+
+Las pruebas de test_connection.py utilizan dobles de conexión y sesión para
+comprobar configuración, cierre y rollback, sin escribir en la base de desarrollo.
+La infraestructura de integración PostgreSQL exclusiva de tests se prepara en #9.
