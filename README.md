@@ -53,7 +53,7 @@ La preparación crea phrenetic_test con su esquema. La suite comprueba API, conf
 
 ## Documentación
 
-- [Gestionar y filtrar pedidos y sus existencias](docs/pedidos.md).
+- [Gestionar, filtrar y exportar pedidos](docs/pedidos.md).
 
 - [Gestionar variantes con SKU automático](docs/variantes.md).
 

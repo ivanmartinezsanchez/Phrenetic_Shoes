@@ -2,13 +2,14 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, status
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import Response
 from pydantic import AwareDatetime
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db
 from app.modelos import Pedido
 from app.schemas.pedido import PedidoConsulta, PedidoCreate, PedidoPage, PedidoRead
-from app.services.pedidos import cancel_order, complete_order, create_order, get_order, list_orders
+from app.services.pedidos import cancel_order, complete_order, create_order, export_orders_csv, get_order, list_orders
 
 router = APIRouter(prefix="/pedidos", tags=["Pedidos"])
 
@@ -58,12 +59,36 @@ def read_orders(
     desde: AwareDatetime | None = None,
     hasta: AwareDatetime | None = None,
 ) -> PedidoPage:
-    if desde is not None and hasta is not None and desde > hasta:
-        raise RequestValidationError([{
-            "loc": ("query", "hasta"), "msg": "El fin es anterior al inicio",
-            "type": "value_error",
-        }])
+    _validate_date_range(desde, hasta)
     return list_orders(session, limit, offset, cliente_id, estado, desde, hasta)
+
+
+@router.get(
+    "/exportar.csv",
+    response_class=Response,
+    summary="Exportar pedidos a CSV",
+    description=(
+        "Descarga pedidos.csv con una fila por pedido y total histórico. Exporta todas "
+        "las coincidencias de los filtros, sin paginación. UTF-8 con BOM, separador coma "
+        "y decimales con punto. Protege nombres interpretables como fórmulas."
+    ),
+    responses={200: {"description": "Archivo pedidos.csv, incluido encabezado si no hay coincidencias.",
+                     "content": {"text/csv": {"schema": {"type": "string", "format": "binary"}}}}},
+)
+def download_orders_csv(
+    session: Annotated[Session, Depends(get_db)],
+    cliente_id: Annotated[int | None, Query(gt=0, le=9223372036854775807)] = None,
+    estado: Literal["pendiente", "completado", "cancelado"] | None = None,
+    desde: AwareDatetime | None = None,
+    hasta: AwareDatetime | None = None,
+) -> Response:
+    _validate_date_range(desde, hasta)
+    return Response(
+        content=export_orders_csv(session, cliente_id, estado, desde, hasta),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="pedidos.csv"',
+                 "Cache-Control": "no-store"},
+    )
 
 
 @router.get(
@@ -123,3 +148,11 @@ def void_order(
     session: Annotated[Session, Depends(get_db)],
 ) -> Pedido:
     return cancel_order(session, pedido_id)
+
+
+def _validate_date_range(desde, hasta):
+    if desde is not None and hasta is not None and desde > hasta:
+        raise RequestValidationError([{
+            "loc": ("query", "hasta"), "msg": "El fin es anterior al inicio",
+            "type": "value_error",
+        }])

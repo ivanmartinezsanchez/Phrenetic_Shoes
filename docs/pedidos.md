@@ -294,3 +294,60 @@ Los parámetros y el rango se validan en app/api/pedidos.py. El servicio de
 app/services/pedidos.py aplica los mismos filtros al recuento y a la consulta
 paginada. app/tests/test_pedidos.py verifica combinaciones, extremos inclusivos,
 zonas equivalentes, rangos inválidos, páginas, ausencia de coincidencias e inactivos.
+
+## Descargar pedidos en CSV
+
+GET /pedidos/exportar.csv descarga pedidos.csv. Cada fila representa un pedido,
+con estas columnas en este orden:
+
+```text
+id,fecha_creacion,cliente_id,cliente_nombre,estado,total
+```
+
+El total se calcula sumando cantidad por precio_unitario histórico de los detalles.
+Cambiar el precio actual del catálogo no cambia lo exportado. cliente_nombre es
+el nombre actual, y fecha_creacion se expresa en ISO 8601 con zona horaria.
+
+Admite cliente_id, estado, desde y hasta con las mismas reglas del listado. Ambos
+extremos de fecha son inclusivos. Exporta todas las coincidencias, sin paginación;
+limit y offset no forman parte del contrato de descarga. El orden sigue siendo
+fecha e ID descendentes. Si no hay coincidencias devuelve 200 con solo la cabecera.
+
+### Formato y seguridad de los valores
+
+- Tipo HTTP: text/csv; charset=utf-8.
+- Content-Disposition: attachment; filename="pedidos.csv".
+- Codificación: UTF-8 con BOM, para facilitar el reconocimiento de tildes en Excel.
+- Separador: coma; decimales con punto y dos cifras, por ejemplo 99.80.
+- Fin de línea: CRLF. csv.writer escapa comillas, comas y saltos de línea.
+- Cache-Control: no-store, para evitar almacenar la descarga en caché HTTP.
+
+Un nombre que empiece por =, +, - o @, también tras espacios, recibe un apóstrofo
+inicial en el CSV. Lo mismo ocurre si empieza por tabulación, retorno de carro o
+salto de línea. Así se evita interpretarlo como fórmula en una hoja de cálculo.
+El nombre de la base de datos se conserva: la protección solo afecta a la copia
+exportada. Pueden verse apóstrofos al abrir el archivo con un editor de texto.
+
+### Descargar desde Swagger
+
+1. Recargar http://127.0.0.1:8011/docs.
+2. Abrir GET /pedidos/exportar.csv y pulsar Try it out.
+3. Para exportar todo, dejar los filtros sin rellenar. Para probar el pedido
+   cancelado de esta guía, indicar cliente_id=1 y estado=cancelado.
+4. Pulsar Execute. Debe devolver 200 y ofrecer la descarga del archivo.
+5. Guardar pedidos.csv y abrirlo en Excel o LibreOffice. Si Excel lo muestra en
+   una sola columna, usar Datos > Desde texto/CSV y elegir UTF-8 y separador coma.
+6. Comparar IDs y totales con GET /pedidos usando los mismos filtros.
+
+La descarga no crea ni cancela pedidos, no cambia estados y no modifica stock.
+Los filtros inválidos devuelven 422 en JSON con el formato habitual de errores.
+
+La ruta estática /exportar.csv se declara antes de /{pedido_id}. La selección y
+generación están en app/services/pedidos.py, que reutiliza los filtros del listado
+y calcula los totales en una consulta agregada. El archivo se construye en memoria
+antes de responder. No se incluyen líneas individuales ni datos de contacto como
+correo y teléfono. Para conjuntos masivos se podrá añadir exportación por lotes.
+
+Las pruebas en app/tests/test_pedidos.py comprueban descarga vacía, cabecera y BOM,
+caracteres especiales, fórmulas, importes históricos, filtros, exportación de más
+pedidos que una página, datos conservados y una única consulta de datos.

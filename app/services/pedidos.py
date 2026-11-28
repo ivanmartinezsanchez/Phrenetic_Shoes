@@ -1,4 +1,7 @@
+import csv
+import io
 import logging
+from decimal import Decimal
 from datetime import datetime
 
 from sqlalchemy import func, select
@@ -76,15 +79,7 @@ def list_orders(
     cliente_id: int | None = None, estado: str | None = None,
     desde: datetime | None = None, hasta: datetime | None = None,
 ) -> PedidoPage:
-    statement = select(Pedido)
-    if cliente_id is not None:
-        statement = statement.where(Pedido.cliente_id == cliente_id)
-    if estado is not None:
-        statement = statement.where(Pedido.estado == estado)
-    if desde is not None:
-        statement = statement.where(Pedido.fecha_creacion >= desde)
-    if hasta is not None:
-        statement = statement.where(Pedido.fecha_creacion <= hasta)
+    statement = _filter_orders(select(Pedido), cliente_id, estado, desde, hasta)
     total = session.scalar(select(func.count()).select_from(statement.subquery()))
     orders = session.scalars(
         statement.options(*_order_read_options())
@@ -146,3 +141,44 @@ def cancel_order(session: Session, order_id: int) -> Pedido:
     session.commit()
     logger.info("Pedido cancelado")
     return order
+
+
+def _filter_orders(statement, cliente_id, estado, desde, hasta):
+    if cliente_id is not None:
+        statement = statement.where(Pedido.cliente_id == cliente_id)
+    if estado is not None:
+        statement = statement.where(Pedido.estado == estado)
+    if desde is not None:
+        statement = statement.where(Pedido.fecha_creacion >= desde)
+    if hasta is not None:
+        statement = statement.where(Pedido.fecha_creacion <= hasta)
+    return statement
+
+
+def _csv_text(value: str) -> str:
+    if value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
+def export_orders_csv(
+    session: Session, cliente_id: int | None = None, estado: str | None = None,
+    desde: datetime | None = None, hasta: datetime | None = None,
+) -> bytes:
+    totals = select(
+        DetallePedido.pedido_id,
+        func.sum(DetallePedido.cantidad * DetallePedido.precio_unitario).label("importe"),
+    ).group_by(DetallePedido.pedido_id).subquery()
+    statement = select(
+        Pedido.id, Pedido.fecha_creacion, Pedido.cliente_id, Cliente.nombre,
+        Pedido.estado, func.coalesce(totals.c.importe, Decimal("0.00")),
+    ).join(Cliente, Cliente.id == Pedido.cliente_id).outerjoin(totals, totals.c.pedido_id == Pedido.id)
+    statement = _filter_orders(statement, cliente_id, estado, desde, hasta).order_by(
+        Pedido.fecha_creacion.desc(), Pedido.id.desc()
+    )
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\r\n")
+    writer.writerow(["id", "fecha_creacion", "cliente_id", "cliente_nombre", "estado", "total"])
+    for order_id, date, customer_id, name, state, total in session.execute(statement):
+        writer.writerow([order_id, date.isoformat(), customer_id, _csv_text(name), state, format(total, ".2f")])
+    return output.getvalue().encode("utf-8-sig")
