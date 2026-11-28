@@ -130,6 +130,7 @@ La preparación crea phrenetic_test con su esquema. La suite comprueba API, conf
 - [Diagrama SVG](docs/modelo-datos/diagrama-zapateria.svg).
 - [HTML responsive](docs/modelo-datos/modelo-zapateria.html).
 - [Caché Redis opcional del catálogo](docs/cache.md).
+- [Avisos WebSocket autenticados](docs/websockets.md).
 - [Tecnologías y organización individual](docs/proyecto.md).
 - [Enunciado de referencia](Enunciado/README.md).
 

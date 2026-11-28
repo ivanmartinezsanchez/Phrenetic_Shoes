@@ -8,6 +8,7 @@ from app.schemas.producto import ProductoCreate, ProductoPage
 from app.utils.exceptions import ResourceConflictError, ResourceNotFoundError
 
 from app.services.cache import invalidate_catalog
+from app.services.events import emit_events, catalog_event, stock_event, order_event
 
 logger = logging.getLogger("phrenetic")
 
@@ -17,6 +18,7 @@ def create_product(session: Session, data: ProductoCreate) -> Producto:
     session.add(product)
     session.commit()
     invalidate_catalog()
+    emit_events([catalog_event()])
     logger.info("Modelo de calzado registrado")
     return product
 
@@ -109,6 +111,7 @@ def update_product(
         setattr(product, field, value)
     session.commit()
     invalidate_catalog()
+    emit_events([catalog_event()])
     logger.info("Modelo de calzado actualizado")
     return product
 
@@ -119,5 +122,6 @@ def deactivate_product(session: Session, product_id: int) -> Producto:
         product.activo = False
         session.commit()
         invalidate_catalog()
+        emit_events([catalog_event()])
         logger.info("Modelo de calzado desactivado")
     return product

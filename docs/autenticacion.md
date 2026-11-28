@@ -225,3 +225,8 @@ login, límites por IP, tokens inválidos, inactivos y la autorización de Swagg
 | app/api/dependencies.py | Obtener cuenta vigente, configuración y limitador. |
 
 [Referencia de API](api.md) · [Usuarios](usuarios.md) · [Pruebas](pruebas.md)
+
+
+El canal opcional /ws/eventos autentica el primer mensaje y aplica permisos
+por rol y propietario. No recibe tokens por URL ni aparece en Swagger.
+Ver [la guía de WebSocket](websockets.md).

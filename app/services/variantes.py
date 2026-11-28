@@ -8,6 +8,7 @@ from app.schemas.variante import VarianteCreate
 from app.utils.exceptions import ResourceConflictError, ResourceNotFoundError
 
 from app.services.cache import invalidate_catalog
+from app.services.events import emit_events, catalog_event, stock_event, order_event
 
 logger = logging.getLogger("phrenetic")
 
@@ -29,6 +30,7 @@ def create_variant(session: Session, data: VarianteCreate) -> Variante:
     session.add(variant)
     session.commit()
     invalidate_catalog()
+    emit_events([stock_event(variant), catalog_event()])
     logger.info("Variante registrada")
     return variant
 
@@ -64,6 +66,7 @@ def deactivate_variant(session: Session, variant_id: int) -> Variante:
         variant.activo = False
         session.commit()
         invalidate_catalog()
+        emit_events([catalog_event()])
         logger.info("Variante desactivada")
     return variant
 
@@ -85,5 +88,6 @@ def change_variant_stock(session: Session, variant_id: int, quantity: int) -> Va
     variant.stock = new_stock
     session.commit()
     invalidate_catalog()
+    emit_events([stock_event(variant), catalog_event()])
     logger.info("Stock de variante actualizado")
     return variant

@@ -187,3 +187,8 @@ durante 30 segundos. Se comprueban sesión y permisos en cada petición.
 Los cambios confirmados de catálogo o stock invalidan la generación compartida.
 Ante fallos de Redis se consulta PostgreSQL; las compras comprueban siempre
 stock y precios reales. Ver [configuración y límites](cache.md).
+
+
+El canal opcional /ws/eventos autentica el primer mensaje y aplica permisos
+por rol y propietario. No recibe tokens por URL ni aparece en Swagger.
+Ver [la guía de WebSocket](websockets.md).

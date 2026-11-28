@@ -13,6 +13,11 @@ class SafeServerErrorFilter(logging.Filter):
             record.exc_info = None
             record.exc_text = None
             record.stack_info = None
+        elif "WebSocket" in str(record.msg):
+            # Uvicorn registra algunos handshakes en error, no en access.
+            # No conservar rutas que un cliente haya enviado con parámetros.
+            record.msg = "Actividad WebSocket del servidor"
+            record.args = ()
         return True
 
 

@@ -53,8 +53,9 @@ como uno inexistente devuelven el mismo 404. Los detalles conservan los precios
 históricos y permiten consultar el pedido aunque su catálogo deje de estar
 disponible. Una ficha comercial desactivada invalida el acceso de su cuenta.
 
-La administración de cuentas y los eventos WebSocket no están implementados.
-Cuando se incorporen eventos, deberán aplicar el mismo ámbito de propietario.
+La administración de cuentas no está implementada. El canal WebSocket aplica
+la misma propiedad para pedidos; stock interno queda reservado al personal
+y el aviso general de catálogo no contiene datos internos. Ver [WebSocket](websockets.md).
 
 ## Pruebas
 
