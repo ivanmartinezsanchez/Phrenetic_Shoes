@@ -1,4 +1,4 @@
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,3 +20,36 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+
+class JWTSettings(BaseSettings):
+    """Configuración de autenticación, independiente de la conexión PostgreSQL."""
+
+    JWT_SECRET_KEY: SecretStr = Field(min_length=32)
+    JWT_ACCESS_TOKEN_MINUTES: int = Field(default=30, ge=1, le=1440, strict=True)
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
+
+    @field_validator("JWT_SECRET_KEY")
+    @classmethod
+    def validate_secret(cls, value: SecretStr) -> SecretStr:
+        secret = value.get_secret_value()
+        if not secret.strip() or secret != secret.strip() or "\x00" in secret:
+            raise ValueError("La clave JWT no puede tener espacios exteriores ni carácter nulo")
+        return value
+
+    @field_validator("JWT_ACCESS_TOKEN_MINUTES", mode="before")
+    @classmethod
+    def parse_minutes(cls, value: object) -> object:
+        # Las variables de entorno llegan como texto. Convertir solo enteros
+        # escritos con dígitos ASCII; no aceptar booleanos ni decimales.
+        if isinstance(value, str):
+            if not value.isascii() or not value.isdecimal():
+                raise ValueError("La duración JWT debe ser un número entero de minutos")
+            return int(value)
+        return value

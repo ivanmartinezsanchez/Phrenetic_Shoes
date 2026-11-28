@@ -60,3 +60,28 @@ def client(db_session):
             app.dependency_overrides.pop(get_db, None)
         else:
             app.dependency_overrides[get_db] = previous
+
+
+@pytest.fixture
+def auth_runtime():
+    from app.api.dependencies import get_jwt_settings, get_login_limiter
+    from app.config.settings import JWTSettings
+    from app.utils.rate_limit import LoginRateLimiter
+
+    settings = JWTSettings(
+        _env_file=None,
+        JWT_SECRET_KEY="clave-ficticia-de-integracion-sin-uso-real-" + "x" * 32,
+        JWT_ACCESS_TOKEN_MINUTES=30,
+    )
+    limiter = LoginRateLimiter()
+    previous = {key: app.dependency_overrides.get(key) for key in (get_jwt_settings, get_login_limiter)}
+    app.dependency_overrides[get_jwt_settings] = lambda: settings
+    app.dependency_overrides[get_login_limiter] = lambda: limiter
+    try:
+        yield settings, limiter
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                app.dependency_overrides.pop(key, None)
+            else:
+                app.dependency_overrides[key] = value

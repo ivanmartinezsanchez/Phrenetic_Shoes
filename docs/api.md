@@ -19,6 +19,8 @@ son ilustrativos: sustituirlos por los de tu base. No se exige que sean consecut
 Cada alta y cada operación de stock debe ejecutarse una sola vez, salvo al probar
 explícitamente una repetición.
 
+Hay 26 operaciones publicadas: 23 de sistema y negocio y 3 de autenticación.
+
 ## Entradas de ejemplo
 
 Swagger rellena estos cuerpos desde los esquemas. No enviar ID, activo, SKU,
@@ -76,10 +78,10 @@ se recomiendan como texto decimal. Los precios de pedidos proceden del servidor.
 
 ## Cuentas de acceso y alcance actual
 
-La estructura de usuarios y el comando de administrador se explican en
-[la guía de usuarios](usuarios.md). Todavía no hay rutas de registro ni login JWT,
-ni permisos por rol aplicados a estas operaciones. El comando local no añade
-endpoints a Swagger. Las cuentas se preparan para #33 y #34.
+La estructura y el administrador local se explican en [usuarios](usuarios.md).
+Registro, login y consulta de cuenta están disponibles: seguir
+[autenticación](autenticacion.md) para usar Authorize en Swagger. Solo /auth/me
+requiere token en esta etapa; los permisos comerciales corresponden a #34.
 
 ## Todas las operaciones actuales
 
@@ -88,6 +90,9 @@ un campo por cada valor. Las bajas, completar y cancelar no necesitan cuerpo.
 
 | Método y ruta | Ejemplo de uso | Éxito y errores principales |
 |---|---|---|
+| POST /auth/registro | Nombre, correo, teléfono opcional y password, en JSON. | 201 cuenta y ficha; 409 correo ocupado; 422 entrada. |
+| POST /auth/token | Formulario username=correo y password=contraseña. | 200 token; 401 credenciales; 422 formulario; 429 límite. |
+| GET /auth/me | Authorize o cabecera `Authorization: Bearer <token>`. | 200 cuenta pública; 401 token o cuenta no disponible. |
 | GET /health | Execute sin parámetros. | 200, {"status":"ok"}; comprueba la aplicación. |
 | POST /clientes | Cuerpo Cliente. | 201; 409 correo duplicado; 422 datos inválidos. |
 | GET /clientes | limit=20, offset=0, activo=true. | 200 con items, total, limit, offset; 422 parámetros. |
@@ -138,7 +143,7 @@ stock de variantes en las consultas de pedidos reflejan sus valores actuales.
 
 ## Recorrido práctico completo
 
-1. GET /health y GET /productos: comprobar aplicación y base.
+1. GET /health y GET /productos: comprobar aplicación y base. Para probar autenticación, seguir el recorrido de registro, login y /auth/me de [esta guía](autenticacion.md).
 2. POST /clientes con un correo ficticio libre. Anotar el ID del cliente.
 3. Elegir un modelo activo y una talla/color libres. Si se crea un modelo nuevo,
    usar uno de los tres nombres reconocidos y evitar colisiones de SKU existentes.

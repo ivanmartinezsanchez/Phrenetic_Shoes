@@ -127,8 +127,32 @@ servidor de tests. Verifican primero el destino phrenetic_test y eliminan solo l
 base temporal de cada caso en finally. Las cuentas del comando se crean mediante
 una sesión de prueba sustituida, no mediante la conexión de desarrollo.
 
-La última suite local comprobada terminó con 634 pruebas superadas y pip check
+La última suite local comprobada terminó con 803 pruebas superadas y pip check
 sin conflictos. phrenetic_test quedó con seis tablas sin registros y sin bases
 temporales pendientes. Ese resultado no implica que 004 se haya aplicado a desarrollo.
-El recorrido funcional de Swagger sigue cubriendo las 23 operaciones comerciales;
+El recorrido funcional de Swagger cubre las 26 operaciones publicadas, incluidas las tres de autenticación;
 el comando administrador se prueba por separado y no añade un endpoint.
+
+## Pruebas de autenticación
+
+- test_auth_schemas.py: contraseña exacta, roles no elegibles y respuesta del token.
+- test_settings.py: configuración JWT sin exponer valores, límites y lectura del entorno.
+- test_tokens.py: firma, algoritmo, fechas, campos obligatorios y sujeto válido.
+- test_auth.py: registro transaccional, duplicados y dos registros simultáneos.
+- test_auth_login.py: tres roles, credenciales inválidas, inactivos y límite por IP.
+- test_login_rate_limit.py: ventana deslizante, memoria acotada e hilos simultáneos.
+- test_auth_me.py: cuenta del token, estado y rol vigentes, rechazos y Swagger.
+
+auth_runtime sustituye get_jwt_settings con una clave ficticia y entrega un
+limitador nuevo por caso HTTP. No lee la clave real de .env ni requiere un
+secreto JWT en GitHub Actions. Las pruebas de funciones de token también reciben
+configuración ficticia explícita. El login del recorrido usa formulario y el
+token generado solo se utiliza dentro del test para consultar /auth/me.
+
+Para revisar este bloque de pruebas:
+
+```bash
+python -m pytest app/tests -q -k "auth or token or jwt or login"
+```
+
+Consultar [la guía de autenticación](autenticacion.md) para el recorrido manual.
