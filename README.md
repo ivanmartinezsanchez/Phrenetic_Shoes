@@ -52,9 +52,16 @@ con .venv/Scripts/python.exe funcionan sin activar el entorno.
 Completar DB_HOST, DB_PORT, DB_NAME=phrenetic_dev, DB_USER y DB_PASSWORD en el
 archivo local. TEST_DATABASE_NAME debe ser phrenetic_test. No publicar la contraseña.
 
-Crear phrenetic_dev y ejecutar 001_esquema.sql y 002_datos_ejemplo.sql una sola vez
-en una base vacía, siguiendo [la guía PostgreSQL](database/README.md). Si ya existe
-con sus datos, conservarla. Arrancar FastAPI no crea tablas ni carga ejemplos.
+En una base nueva, crear phrenetic_dev y ejecutar 001_esquema.sql, después
+002_datos_ejemplo.sql si se desean ejemplos, y 004_usuarios.sql, siguiendo
+[la guía PostgreSQL](database/README.md). En una base existente con las cinco tablas
+comerciales ejecutar solo 004 una vez. Si usuarios ya existe, revisar su estructura
+sin repetir el archivo. Arrancar FastAPI no crea tablas ni carga ejemplos.
+
+El esquema completo tiene seis tablas. La ampliación no crea cuentas ni modifica
+los datos comerciales. Para crear el primer administrador después de aplicar 004,
+seguir [la guía de usuarios](docs/usuarios.md). El login JWT y los permisos de la API
+se implementarán en las tareas #33 y #34.
 
 Comprobar la conexión desde la raíz con el entorno ya preparado:
 
@@ -87,6 +94,8 @@ Desde la raíz del proyecto:
 La preparación crea phrenetic_test con su esquema. La suite comprueba API, configuración, conexión y aislamiento de sesiones. Consulta [la guía de pruebas](docs/pruebas.md).
 
 ## Documentación
+
+- [Usuarios, actualización del esquema y primer administrador](docs/usuarios.md).
 
 - [Referencia de todas las operaciones y recorrido de Swagger](docs/api.md).
 
@@ -124,4 +133,4 @@ El enunciado procede de [Factoria F5 Madrid](https://github.com/Factoria-F5-madr
 
 ## Comprobaciones iniciales
 
-Esquema, ejemplos y ocho pruebas de restricciones comprobados en PostgreSQL 18.6 temporal. Recuentos 2/3/6/0/0 y SKU VAR, WAVE y MON verificados. Los datos de una base en uso cambian al practicar con la API; esos recuentos describen solo la carga inicial. Para reproducirla en otra instalación, seguir database/README.md.
+Esquema, ejemplos y ocho pruebas de restricciones comprobados en PostgreSQL 18.6 temporal. Recuentos iniciales 2/3/6/0/0/0 (incluida usuarios vacía) y SKU VAR, WAVE y MON verificados. Los datos de una base en uso cambian al practicar con la API; esos recuentos describen solo la carga inicial. Para reproducirla en otra instalación, seguir database/README.md.

@@ -23,9 +23,14 @@ In review significa comprobar pruebas, instrucciones y diff antes de integrar.
 Cada historia incluye validación, endpoint, pruebas y documentación.
 Commits en inglés. La rama main conserva entregas comprobadas. Crear una rama por tarjeta.
 
-## Estado inicial
+## Modelo actual
 
-Cinco tablas y cuatro relaciones. Los detalles guardan cantidad y precio histórico.
-Los subtotales y el total se calcularán al consultar.
+Seis tablas y cinco relaciones, incluida usuarios y su enlace opcional con clientes. Los detalles guardan cantidad y precio histórico.
+Los subtotales y el total se calculan al consultar.
 El catálogo de ejemplo contiene seis variantes entre 45 combinaciones posibles.
 Para ampliar a otros modelos habrá que acordar códigos de SKU y actualizar la función SQL.
+
+Las cuentas tienen roles admin, operador y cliente. Una cuenta cliente requiere
+ficha comercial única; el personal no la tiene. La estructura y el comando local
+de administrador preparan la autenticación. JWT y registro corresponden a #33 y
+la aplicación de permisos a #34. Ver [usuarios](usuarios.md).
