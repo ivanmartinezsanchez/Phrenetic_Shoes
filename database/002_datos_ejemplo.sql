@@ -6,15 +6,15 @@ INSERT INTO clientes (nombre, email, telefono) VALUES
     ('Luis Ejemplo', 'luis@example.com', '600000000');
 
 INSERT INTO productos (nombre, precio) VALUES
-    ('Varela', 49.90),
+    ('CristianVarela', 49.90),
     ('WaveSound', 69.90),
     ('MonicaOsmo', 89.90);
 
 INSERT INTO variantes (producto_id, talla, color, stock)
 SELECT p.id, v.talla, v.color, v.stock
 FROM (VALUES
-    ('Varela', '36', 'verde', 5),
-    ('Varela', '38', 'amarillo', 3),
+    ('CristianVarela', '36', 'verde', 5),
+    ('CristianVarela', '38', 'amarillo', 3),
     ('WaveSound', '37', 'rojo', 4),
     ('WaveSound', '39', 'verde', 5),
     ('MonicaOsmo', '38', 'verde', 3),

@@ -127,7 +127,7 @@ def test_catalog_visibility_and_direct_access(client, db_session, auth_runtime, 
     from decimal import Decimal
     from app.modelos import Producto, Variante
     user = make_account(db_session, role)
-    visible = Producto(nombre="Varela", precio=Decimal("49.90"))
+    visible = Producto(nombre="CristianVarela", precio=Decimal("49.90"))
     hidden = Producto(nombre="WaveSound", precio=Decimal("59.90"), activo=False)
     empty = Producto(nombre="MonicaOsmo", precio=Decimal("69.90"))
     variants = [
@@ -192,7 +192,7 @@ def order_accounts(db_session):
                        cliente=Cliente(nombre=f"Ficha {index}", email=f"ficha{index}@example.com"))
         db_session.add(user)
         users.append(user)
-    variant = Variante(producto=Producto(nombre="Varela", precio=Decimal("49.90")),
+    variant = Variante(producto=Producto(nombre="CristianVarela", precio=Decimal("49.90")),
                        talla="36", color="verde", stock=10)
     db_session.add(variant)
     db_session.flush()

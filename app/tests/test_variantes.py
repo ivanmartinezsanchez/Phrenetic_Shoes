@@ -10,14 +10,14 @@ from app.services import variantes as variant_service
 
 @pytest.fixture
 def variant_product(db_session):
-    product = Producto(nombre="Varela", precio=Decimal("49.90"))
+    product = Producto(nombre="CristianVarela", precio=Decimal("49.90"))
     db_session.add(product)
     db_session.commit()
     return product.id
 
 
 @pytest.mark.parametrize("name, code", [
-    ("Varela", "VAR"), ("WaveSound", "WAVE"), ("MonicaOsmo", "MON"),
+    ("CristianVarela", "VAR"), ("WaveSound", "WAVE"), ("MonicaOsmo", "MON"),
 ])
 @pytest.mark.parametrize("size", ["36", "37", "38", "39", "40"])
 @pytest.mark.parametrize("color, suffix", [("verde", "VER"), ("amarillo", "AMA"), ("rojo", "ROJ")])
@@ -87,7 +87,7 @@ def test_variant_missing_product_is_404(staff_client, db_session):
     assert db_session.scalar(select(func.count()).select_from(Variante)) == 0
 
 
-@pytest.mark.parametrize("name, active", [("Varela", False), ("Nuevo modelo", True)])
+@pytest.mark.parametrize("name, active", [("CristianVarela", False), ("Nuevo modelo", True)])
 def test_variant_rejects_inactive_or_uncoded_product(staff_client, db_session, name, active):
     product = Producto(nombre=name, precio=Decimal("49.90"), activo=active)
     db_session.add(product)
@@ -103,7 +103,7 @@ def test_duplicate_variant_or_global_sku_rolls_back_and_session_recovers(staff_c
     first = staff_client.post("/variantes", json=payload)
     assert first.status_code == 201
     if duplicate_model:
-        second_product = Producto(nombre="Varela", precio=Decimal("59.90"))
+        second_product = Producto(nombre="CristianVarela", precio=Decimal("59.90"))
         db_session.add(second_product)
         db_session.commit()
         payload["producto_id"] = second_product.id
@@ -279,11 +279,11 @@ def test_variant_deactivation_preserves_sales_and_other_variants(staff_client, d
 
 def test_deactivation_changes_catalog_availability_and_reserves_sku(staff_client, stored_variant):
     original = stored_variant
-    params = {"modelo": "Varela", "disponible": True}
+    params = {"modelo": "CristianVarela", "disponible": True}
     assert staff_client.get("/productos", params=params).json()["total"] == 1
     assert staff_client.delete(f"/variantes/{original['id']}").status_code == 200
     assert staff_client.get("/productos", params=params).json()["total"] == 0
-    unavailable = staff_client.get("/productos", params={"modelo": "Varela", "disponible": False}).json()
+    unavailable = staff_client.get("/productos", params={"modelo": "CristianVarela", "disponible": False}).json()
     assert unavailable["items"][0]["variantes"] == [{**original, "activo": False}]
     assert staff_client.post("/variantes", json={"producto_id": original["producto_id"], "talla": "38", "color": "rojo"}).status_code == 409
 
@@ -413,7 +413,7 @@ def test_stock_operations_preserve_sales_and_identity(staff_client, db_session, 
 
 def test_stock_updates_catalog_availability(staff_client, stored_variant):
     url = f"/variantes/{stored_variant['id']}"
-    params = {"modelo": "Varela", "disponible": True}
+    params = {"modelo": "CristianVarela", "disponible": True}
     assert staff_client.post(f"{url}/ajustes", json={"cantidad": -5}).status_code == 200
     assert staff_client.get("/productos", params=params).json()["total"] == 0
     assert staff_client.post(f"{url}/reposiciones", json={"cantidad": 1}).status_code == 200

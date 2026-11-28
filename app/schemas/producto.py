@@ -12,7 +12,7 @@ class ProductoCreate(BaseModel):
         json_schema_extra={
             "examples": [
                 {
-                    "nombre": "Varela",
+                    "nombre": "CristianVarela",
                     "precio": "49.90",
                     "marca": "Phrenetic",
                     "descripcion": "Modelo de calzado.",

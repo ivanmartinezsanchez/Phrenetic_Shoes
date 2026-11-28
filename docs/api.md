@@ -49,7 +49,7 @@ teléfono; omitir teléfono lo deja en null.
 Modelo (POST y PUT):
 
 ```json
-{"nombre":"Varela","precio":"49.90","marca":"Phrenetic","descripcion":"Modelo de calzado."}
+{"nombre":"CristianVarela","precio":"49.90","marca":"Phrenetic","descripcion":"Modelo de calzado."}
 ```
 
 PUT sustituye esos cuatro campos; omitir marca o descripción las deja en null.
@@ -63,7 +63,7 @@ Variante:
 ```
 
 Elegir un modelo activo y una combinación libre, incluso respecto de variantes
-inactivas. El generador solo reconoce Varela, WaveSound y MonicaOsmo.
+inactivas. El generador solo reconoce CristianVarela, WaveSound y MonicaOsmo.
 
 Reposición:
 
@@ -111,7 +111,7 @@ un campo por cada valor. Las bajas, completar y cancelar no necesitan cuerpo.
 | PUT /clientes/{cliente_id} | cliente_id=1 y cuerpo Cliente. | 200; 404 inexistente; 409 correo; 422 entrada. |
 | DELETE /clientes/{cliente_id} | cliente_id=1. | 200 y activo=false; repetición 200; 404/422. |
 | POST /productos | Cuerpo Modelo. | 201; 422 entrada. |
-| GET /productos | modelo=Varela, talla=38, color=rojo, disponible=true, limit=20, offset=0. | 200 con página; 422 filtros. |
+| GET /productos | modelo=CristianVarela, talla=38, color=rojo, disponible=true, limit=20, offset=0. | 200 con página; 422 filtros. |
 | GET /productos/{producto_id} | producto_id=1. | 200 con variantes; 404/422. |
 | PUT /productos/{producto_id} | producto_id=1 y cuerpo Modelo. | 200; 409 renombrado con variantes; 404/422. |
 | DELETE /productos/{producto_id} | producto_id=1. | 200 y activo=false; repetición 200; 404/422. |

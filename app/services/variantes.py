@@ -24,7 +24,7 @@ def create_variant(session: Session, data: VarianteCreate) -> Variante:
     if not product.activo:
         raise ResourceConflictError("No se pueden crear variantes de un modelo desactivado")
     # Reproduce lower(btrim(nombre)) del trigger; el SKU lo genera solo la base.
-    if product.nombre.strip(" ").lower() not in {"varela", "wavesound", "monicaosmo"}:
+    if product.nombre.strip(" ").lower() not in {"cristianvarela", "wavesound", "monicaosmo"}:
         raise ResourceConflictError("El modelo necesita un código SKU acordado antes de crear variantes")
     variant = Variante(**data.model_dump())
     session.add(variant)

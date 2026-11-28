@@ -18,7 +18,7 @@ Ejecutar desde la raíz:
 python -m app.db.prepare_tests
 ~~~
 
-La orden crea phrenetic_test cuando falta. En una base vacía aplica 001_esquema.sql y 004_usuarios.sql; en una base anterior añade usuarios si falta. El resultado esperado es:
+La orden crea phrenetic_test cuando falta. En una base vacía aplica 001_esquema.sql, 004_usuarios.sql y 005_cristianvarela.sql; en una base anterior añade usuarios si falta. El resultado esperado es:
 
 ~~~text
 phrenetic_test preparada con sus seis tablas y el trigger de SKU.
@@ -127,7 +127,7 @@ servidor de tests. Verifican primero el destino phrenetic_test y eliminan solo l
 base temporal de cada caso en finally. Las cuentas del comando se crean mediante
 una sesión de prueba sustituida, no mediante la conexión de desarrollo.
 
-La última suite local comprobada terminó con 996 pruebas superadas, incluyendo Redis real.
+La última suite local comprobada terminó con 1008 pruebas superadas, incluyendo Redis real.
 Tras ejecutar las pruebas de permisos, phrenetic_test conserva las seis tablas
 sin registros. Las pruebas usan esa base exclusiva y no modifican desarrollo.
 El recorrido funcional de Swagger cubre las 26 operaciones publicadas, incluidas las tres de autenticación;
@@ -203,3 +203,19 @@ phrenetic_test. No se requiere activar WebSocket en el .env local para probar.
 test_websocket_client.py comprueba la entrada oculta, el rechazo de tuberías,
 los reintentos limitados, la recuperación por API y los registros sin tokens.
 Consultar [la guía de WebSocket](websockets.md) para activar y probar manualmente.
+
+
+## Interfaz y nombre del modelo
+
+test_frontend.py verifica las rutas estáticas, cabeceras y límites de publicación.
+La guía interfaz.md distingue la comprobación de navegador con API simulada de
+las pruebas reales de autenticación y datos de la API.
+test_usuarios_schema.py verifica la actualización repetible 005_cristianvarela.sql
+sobre una base temporal con datos anteriores: conserva variantes, pedidos,
+stock, precios e IDs y permite crear nuevas variantes con prefijo VAR.
+
+
+La verificación final de la primera interfaz y del nombre CristianVarela terminó
+con 1008 pruebas superadas y pip check sin conflictos. phrenetic_test conservó
+sus seis tablas sin registros. La revisión del navegador utilizó respuestas
+API simuladas y comprobó 18 escenarios; no sustituyó el contenido comercial real.

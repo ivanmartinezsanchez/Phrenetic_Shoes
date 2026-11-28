@@ -80,7 +80,7 @@ BEGIN
         RAISE EXCEPTION 'El producto indicado no existe' USING ERRCODE = '23503';
     END IF;
     codigo_modelo := CASE lower(btrim(nombre_modelo))
-        WHEN 'varela' THEN 'VAR'
+        WHEN 'cristianvarela' THEN 'VAR'
         WHEN 'wavesound' THEN 'WAVE'
         WHEN 'monicaosmo' THEN 'MON'
         ELSE NULL END;

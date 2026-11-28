@@ -92,3 +92,36 @@ def test_incompatible_users_table_is_rejected_without_recreation(temporary_users
     with pytest.raises(RuntimeError, match='no corresponde'):
         _prepare_schema(connection)
     assert connection.execute('SELECT * FROM usuarios').fetchall() == [(123,)]
+
+
+def test_model_name_update_preserves_existing_variants_orders_and_prices(temporary_users_database):
+    connection = temporary_users_database
+    execute_script(connection, '001_esquema.sql')
+    execute_script(connection, '002_datos_ejemplo.sql')
+    execute_script(connection, '004_usuarios.sql')
+    model_id = connection.execute("SELECT id FROM productos WHERE nombre='CristianVarela'").fetchone()[0]
+    # Simular el estado de una base anterior; el nombre antiguo solo es entrada de migración.
+    connection.execute("UPDATE productos SET nombre='Varela' WHERE id=%s", (model_id,))
+    schema = (FOLDER / '001_esquema.sql').read_text(encoding='utf-8')
+    start = schema.index('CREATE FUNCTION asignar_sku_variante()')
+    end = schema.index('$$;', start) + 3
+    old_function = schema[start:end].replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION', 1).replace("'cristianvarela'", "'varela'")
+    connection.execute(old_function, prepare=False)
+    customer_id = connection.execute('SELECT id FROM clientes ORDER BY id LIMIT 1').fetchone()[0]
+    variant_id, price = connection.execute('SELECT v.id,p.precio FROM variantes v JOIN productos p ON p.id=v.producto_id WHERE p.id=%s ORDER BY v.id LIMIT 1', (model_id,)).fetchone()
+    order_id = connection.execute('INSERT INTO pedidos(cliente_id) VALUES (%s) RETURNING id', (customer_id,)).fetchone()[0]
+    connection.execute('INSERT INTO detalles_pedido(pedido_id,variante_id,cantidad,precio_unitario) VALUES (%s,%s,2,%s)', (order_id,variant_id,price))
+    before = snapshot(connection, (*OLD_TABLES, 'usuarios'))
+    execute_script(connection, '005_cristianvarela.sql')
+    after = snapshot(connection, (*OLD_TABLES, 'usuarios'))
+    for table in (*OLD_TABLES, 'usuarios'):
+        if table == 'productos':
+            expected = [(row[0], 'CristianVarela', *row[2:]) if row[0]==model_id else row for row in before[table]]
+            assert after[table] == expected
+        else:
+            assert after[table] == before[table]
+    sku = connection.execute("INSERT INTO variantes(producto_id,talla,color,stock) VALUES (%s,'40','rojo',1) RETURNING sku", (model_id,)).fetchone()[0]
+    assert sku == 'VAR-40-ROJ'
+    before_repeat = snapshot(connection, (*OLD_TABLES, 'usuarios'))
+    execute_script(connection, '005_cristianvarela.sql')
+    assert snapshot(connection, (*OLD_TABLES, 'usuarios')) == before_repeat

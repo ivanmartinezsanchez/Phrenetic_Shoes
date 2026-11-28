@@ -8,7 +8,7 @@ La aplicación responde en /health, permite gestionar clientes, registrar, actua
 
 ## Catálogo
 
-- Modelos Varela, WaveSound y MonicaOsmo.
+- Modelos CristianVarela, WaveSound y MonicaOsmo.
 - Tallas 36, 37, 38, 39 y 40.
 - Colores verde, amarillo y rojo.
 - Precio común a todas las variantes de un modelo, en EUR con IVA incluido.
@@ -53,10 +53,13 @@ Completar DB_HOST, DB_PORT, DB_NAME=phrenetic_dev, DB_USER y DB_PASSWORD en el
 archivo local. TEST_DATABASE_NAME debe ser phrenetic_test. No publicar la contraseña.
 
 En una base nueva, crear phrenetic_dev y ejecutar 001_esquema.sql, después
-002_datos_ejemplo.sql si se desean ejemplos, y 004_usuarios.sql, siguiendo
+002_datos_ejemplo.sql si se desean ejemplos, 004_usuarios.sql y
+005_cristianvarela.sql, siguiendo
 [la guía PostgreSQL](database/README.md). En una base existente con las cinco tablas
 comerciales ejecutar solo 004 una vez. Si usuarios ya existe, revisar su estructura
-sin repetir el archivo. Arrancar FastAPI no crea tablas ni carga ejemplos.
+sin repetir el archivo. Para actualizar el nombre de un catálogo existente,
+aplicar 005_cristianvarela.sql según la guía. Arrancar FastAPI no crea tablas
+ni carga ejemplos.
 
 El esquema completo tiene seis tablas. La ampliación no crea cuentas ni modifica
 los datos comerciales. Para crear el primer administrador después de aplicar 004,
@@ -82,6 +85,17 @@ independiente de la conexión PostgreSQL.
 En Swagger, Authorize permite iniciar sesión usando el correo como username.
 GET /auth/me comprueba el token. El registro POST /auth/registro crea cuenta y
 ficha de cliente juntas; el login POST /auth/token utiliza formulario, no JSON.
+
+## Interfaz web
+
+Abrir http://127.0.0.1:8011/app/ con la API arrancada. La raíz también redirige
+al acceso. Iniciar sesión con el correo y contraseña de una cuenta Phrenetic.
+La primera versión incluye Acceso, Inicio con cifras y pedidos recientes, y
+Mi cuenta. Las pantallas de gestión están identificadas como próximas (#39).
+
+Se adapta a ordenador y móvil, sin instalar dependencias de frontend ni otro
+servidor. La sesión se mantiene solo en memoria: recargar o caducar requiere
+identificarse de nuevo. Ver [la guía de interfaz](docs/interfaz.md).
 
 ## Arrancar la API
 
