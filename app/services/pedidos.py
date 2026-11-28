@@ -87,3 +87,18 @@ def get_order(session: Session, order_id: int) -> Pedido:
     if order is None:
         raise ResourceNotFoundError("El pedido no existe")
     return order
+
+
+def complete_order(session: Session, order_id: int) -> Pedido:
+    order = session.scalar(
+        select(Pedido).where(Pedido.id == order_id).with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if order is None:
+        raise ResourceNotFoundError("El pedido no existe")
+    if order.estado != "pendiente":
+        raise ResourceConflictError("Solo se pueden completar pedidos pendientes")
+    order.estado = "completado"
+    session.commit()
+    logger.info("Pedido completado")
+    return order

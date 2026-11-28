@@ -310,3 +310,94 @@ def test_order_reads_documented(client):
     paths = client.get("/openapi.json").json()["paths"]
     assert {p["name"] for p in paths["/pedidos"]["get"]["parameters"]} == {"limit", "offset"}
     assert {"200", "404", "422"}.issubset(paths["/pedidos/{pedido_id}"]["get"]["responses"])
+
+
+def test_complete_order_preserves_all_other_data(client, db_session, stored_orders, order_catalog):
+    original = stored_orders[0]
+    before = client.get(f"/pedidos/{original['id']}").json()
+    response = client.post(f"/pedidos/{original['id']}/completar")
+    assert response.status_code == 200
+    assert response.json() == {**original, "estado": "completado"}
+    db_session.expunge_all()
+    assert client.get(f"/pedidos/{original['id']}").json() == {**before, "estado": "completado"}
+    assert db_session.get(Pedido, original["id"]).estado == "completado"
+    assert all(db_session.get(Pedido, o["id"]).estado == "pendiente" for o in stored_orders[1:])
+    assert db_session.scalar(select(func.count()).select_from(DetallePedido)) == 6
+
+
+@pytest.mark.parametrize("state", ["completado", "cancelado"])
+def test_complete_invalid_order_state_is_conflict(client, db_session, stored_orders, state):
+    original = stored_orders[0]
+    db_session.get(Pedido, original["id"]).estado = state
+    db_session.commit()
+    db_session.expunge_all()
+    before = client.get(f"/pedidos/{original['id']}").json()
+    response = client.post(f"/pedidos/{original['id']}/completar")
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Solo se pueden completar pedidos pendientes"}
+    assert client.get(f"/pedidos/{original['id']}").json() == before
+
+
+def test_complete_repeated_request_conflicts_without_further_changes(client, stored_orders, monkeypatch):
+    logger = Mock()
+    monkeypatch.setattr(order_service, "logger", logger)
+    url = f"/pedidos/{stored_orders[0]['id']}"
+    assert client.post(f"{url}/completar").status_code == 200
+    before = client.get(url).json()
+    assert client.post(f"{url}/completar").status_code == 409
+    assert client.get(url).json() == before
+    logger.info.assert_called_once_with("Pedido completado")
+
+
+def test_complete_does_not_require_active_customer_or_catalog(client, db_session, stored_orders, order_catalog):
+    db_session.get(Cliente, order_catalog["customer"]).activo = False
+    for product_id in order_catalog["products"]:
+        product = db_session.get(Producto, product_id)
+        product.activo = False
+        product.precio = Decimal("999.00")
+    for variant_id in order_catalog["variants"]:
+        variant = db_session.get(Variante, variant_id)
+        variant.activo = False
+        variant.stock = 0
+    db_session.commit()
+    db_session.expunge_all()
+    response = client.post(f"/pedidos/{stored_orders[0]['id']}/completar")
+    assert response.status_code == 200
+    assert response.json()["total"] == "119.80"
+    db_session.expunge_all()
+    assert [db_session.get(Variante, id).stock for id in order_catalog["variants"]] == [0, 0]
+
+
+@pytest.mark.parametrize("order_id, expected", [("9223372036854775807", 404), ("abc", 422), ("0", 422), ("-1", 422), ("9223372036854775808", 422)])
+def test_complete_missing_or_invalid_id(client, order_id, expected):
+    assert client.post(f"/pedidos/{order_id}/completar").status_code == expected
+
+
+def test_complete_failure_before_commit_rolls_back_state(client, db_session, stored_orders, monkeypatch):
+    original = stored_orders[0]
+    before = client.get(f"/pedidos/{original['id']}").json()
+    def fail_commit():
+        db_session.flush()
+        raise RuntimeError("Fallo de prueba al completar")
+    monkeypatch.setattr(db_session, "commit", fail_commit)
+    with pytest.raises(RuntimeError, match="Fallo de prueba"):
+        client.post(f"/pedidos/{original['id']}/completar")
+    db_session.expunge_all()
+    assert client.get(f"/pedidos/{original['id']}").json() == before
+
+
+def test_complete_refreshes_previously_loaded_state(client, db_session, stored_orders):
+    from sqlalchemy import update
+
+    order = db_session.get(Pedido, stored_orders[0]["id"])
+    assert order.estado == "pendiente"
+    db_session.execute(update(Pedido).where(Pedido.id == order.id).values(estado="completado").execution_options(synchronize_session=False))
+    db_session.commit()
+    assert order.estado == "pendiente"
+    assert client.post(f"/pedidos/{order.id}/completar").status_code == 409
+
+
+def test_complete_operation_documented(client):
+    operation = client.get("/openapi.json").json()["paths"]["/pedidos/{pedido_id}/completar"]["post"]
+    assert {"200", "404", "409", "422"}.issubset(operation["responses"])
+    assert "requestBody" not in operation

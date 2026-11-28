@@ -99,3 +99,27 @@ def test_concurrent_orders_are_atomic(concurrent_order_api, test_engine, scenari
         assert [connection.scalar(select(Variante.stock).where(Variante.id == id)) for id in variants] == expected_stocks
         assert connection.scalar(select(func.count()).select_from(Pedido)) == expected_orders
         assert connection.scalar(select(func.count()).select_from(DetallePedido)) == expected_details
+
+
+def test_simultaneous_completion_changes_state_once(concurrent_order_api, test_engine):
+    app, customers, variants = concurrent_order_api
+    with TestClient(app) as client:
+        created = client.post("/pedidos", json={"cliente_id": customers[0], "lineas": [{"variante_id": variants[0], "cantidad": 2}]})
+    assert created.status_code == 201
+    original = created.json()
+    start = Barrier(2)
+
+    def request(_):
+        with TestClient(app) as client:
+            start.wait(timeout=10)
+            return client.post(f"/pedidos/{original['id']}/completar").status_code
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        statuses = list(executor.map(request, range(2)))
+    assert sorted(statuses) == [200, 409]
+    with test_engine.connect() as connection:
+        verify_test_connection(connection)
+        assert connection.scalar(select(Pedido.estado).where(Pedido.id == original["id"])) == "completado"
+        assert connection.scalar(select(Variante.stock).where(Variante.id == variants[0])) == 3
+        assert connection.scalar(select(Variante.stock).where(Variante.id == variants[1])) == 5
+        assert connection.scalar(select(func.count()).select_from(DetallePedido)) == 1
