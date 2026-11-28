@@ -19,8 +19,8 @@ La carga contiene dos clientes ficticios, tres modelos y seis variantes.
 
 ## Instalación desde una copia nueva
 
-Requiere Git, Python 3.12.10 de 64 bits y PostgreSQL 18.6 iniciado. El repositorio
-es privado: la cuenta de GitHub utilizada debe tener acceso.
+Requiere Git, Python 3.12.10 de 64 bits y PostgreSQL 18.6 iniciado. El repositorio es público y puede clonarse sin invitación. Para subir cambios
+se necesitan los permisos correspondientes en GitHub.
 
 ```bash
 git clone https://github.com/ivanmartinezsanchez/Zapateria_Phrenetic.git
@@ -131,6 +131,7 @@ La preparación crea phrenetic_test con su esquema. La suite comprueba API, conf
 - [HTML responsive](docs/modelo-datos/modelo-zapateria.html).
 - [Caché Redis opcional del catálogo](docs/cache.md).
 - [Avisos WebSocket autenticados](docs/websockets.md).
+- [Verificación del nivel avanzado y evidencias](docs/verificacion-avanzado.md).
 - [Tecnologías y organización individual](docs/proyecto.md).
 - [Enunciado de referencia](Enunciado/README.md).
 
