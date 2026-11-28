@@ -20,12 +20,12 @@ from app.services import productos as product_service
     ],
 )
 def test_register_product_with_exact_money(staff_client, db_session, price, expected):
-    response = staff_client.post("/productos", json={"nombre": "  Varela  ", "precio": price})
+    response = staff_client.post("/productos", json={"nombre": "  CristianVarela  ", "precio": price})
     assert response.status_code == 201
     data = response.json()
     assert data == {
         "id": data["id"],
-        "nombre": "Varela",
+        "nombre": "CristianVarela",
         "marca": None,
         "descripcion": None,
         "precio": expected,
@@ -96,7 +96,7 @@ def test_invalid_product_does_not_insert(staff_client, db_session, changes):
     assert db_session.scalar(select(func.count()).select_from(Producto)) == before
 
 
-@pytest.mark.parametrize("payload", [{}, {"nombre": "Varela"}, {"precio": "49.90"}])
+@pytest.mark.parametrize("payload", [{}, {"nombre": "CristianVarela"}, {"precio": "49.90"}])
 def test_product_name_and_price_are_required(staff_client, payload):
     assert staff_client.post("/productos", json=payload).status_code == 422
 
@@ -112,8 +112,8 @@ def test_product_accepts_text_length_boundaries(staff_client):
 
 
 def test_product_name_is_not_a_database_unique_key(staff_client):
-    first = staff_client.post("/productos", json={"nombre": "Varela", "precio": "49.90"})
-    second = staff_client.post("/productos", json={"nombre": "Varela", "precio": "59.90"})
+    first = staff_client.post("/productos", json={"nombre": "CristianVarela", "precio": "49.90"})
+    second = staff_client.post("/productos", json={"nombre": "CristianVarela", "precio": "59.90"})
     assert first.status_code == second.status_code == 201
     assert first.json()["id"] != second.json()["id"]
 
@@ -151,7 +151,7 @@ def test_product_registration_is_documented(staff_client):
 @pytest.fixture
 def stored_catalog(db_session):
     products = [
-        Producto(nombre="Varela", precio=Decimal("49.90"), marca="Phrenetic", activo=True),
+        Producto(nombre="CristianVarela", precio=Decimal("49.90"), marca="Phrenetic", activo=True),
         Producto(nombre="WaveSound", precio=Decimal("69.90"), activo=True),
         Producto(nombre="MonicaOsmo", precio=Decimal("89.90"), activo=False),
         Producto(nombre="Modelo sin variantes", precio=Decimal("79.90"), activo=True),
@@ -341,7 +341,7 @@ def test_invalid_product_id(staff_client, product_id):
 def test_loaded_variant_collections_follow_each_query(staff_client, db_session, stored_catalog):
     product = db_session.get(Producto, stored_catalog[0]["id"])
     assert len(product.variantes) == 3
-    filtered = staff_client.get("/productos", params={"modelo": "Varela", "talla": "38"})
+    filtered = staff_client.get("/productos", params={"modelo": "CristianVarela", "talla": "38"})
     assert filtered.status_code == 200
     assert filtered.json()["items"][0]["variantes"] == [stored_catalog[0]["variantes"][1]]
     complete = staff_client.get(f"/productos/{product.id}")
@@ -407,7 +407,7 @@ def test_rename_model_without_variants(staff_client, stored_catalog):
     assert response.json()["descripcion"] == "Texto"
 
 
-@pytest.mark.parametrize("name", ["WaveSound", "varela", "Nombre adicional"])
+@pytest.mark.parametrize("name", ["WaveSound", "cristianvarela", "Nombre adicional"])
 def test_rename_with_variants_rejects_entire_update(staff_client, stored_catalog, name):
     original = stored_catalog[0]
     response = staff_client.put(
@@ -419,19 +419,19 @@ def test_rename_with_variants_rejects_entire_update(staff_client, stored_catalog
 
 
 @pytest.mark.parametrize("payload", [
-    {}, {"nombre": "Varela"}, {"precio": "49.90"},
-    {"nombre": "Varela", "precio": 0},
-    {"nombre": "Varela", "precio": -1},
-    {"nombre": "Varela", "precio": "49.901"},
-    {"nombre": "Varela", "precio": "NaN"},
-    {"nombre": "Varela", "precio": "Infinity"},
-    {"nombre": "Varela", "precio": "100000000.00"},
+    {}, {"nombre": "CristianVarela"}, {"precio": "49.90"},
+    {"nombre": "CristianVarela", "precio": 0},
+    {"nombre": "CristianVarela", "precio": -1},
+    {"nombre": "CristianVarela", "precio": "49.901"},
+    {"nombre": "CristianVarela", "precio": "NaN"},
+    {"nombre": "CristianVarela", "precio": "Infinity"},
+    {"nombre": "CristianVarela", "precio": "100000000.00"},
     {"nombre": "", "precio": "49.90"},
     {"nombre": "x" * 151, "precio": "49.90"},
-    {"nombre": "Varela", "precio": "49.90", "marca": "x" * 81},
-    {"nombre": "Varela", "precio": "49.90", "descripcion": "texto\x00"},
-    {"nombre": "Varela", "precio": "49.90", "activo": True},
-    {"nombre": "Varela", "precio": "49.90", "id": 1},
+    {"nombre": "CristianVarela", "precio": "49.90", "marca": "x" * 81},
+    {"nombre": "CristianVarela", "precio": "49.90", "descripcion": "texto\x00"},
+    {"nombre": "CristianVarela", "precio": "49.90", "activo": True},
+    {"nombre": "CristianVarela", "precio": "49.90", "id": 1},
 ])
 def test_invalid_product_update_preserves_original(staff_client, stored_catalog, payload):
     original = stored_catalog[0]
@@ -459,7 +459,7 @@ def test_product_deactivation_is_idempotent_and_removes_availability(staff_clien
     assert first.json() == repeated.json()
     assert first.json()["activo"] is False
     assert staff_client.get(f"/productos/{original['id']}").json() == {**original, "activo": False}
-    available = staff_client.get("/productos", params={"modelo": "Varela", "disponible": True}).json()
+    available = staff_client.get("/productos", params={"modelo": "CristianVarela", "disponible": True}).json()
     assert available["total"] == 0
     logger.info.assert_called_once_with("Modelo de calzado desactivado")
 
@@ -496,14 +496,14 @@ def test_product_mutations_preserve_order_prices_and_stock(staff_client, db_sess
     ("-1", 422), ("9223372036854775808", 422),
 ])
 def test_product_mutation_invalid_or_missing_id(staff_client, method, product_id, expected):
-    kwargs = {"json": {"nombre": "Varela", "precio": "49.90"}} if method == "put" else {}
+    kwargs = {"json": {"nombre": "CristianVarela", "precio": "49.90"}} if method == "put" else {}
     assert getattr(staff_client, method)(f"/productos/{product_id}", **kwargs).status_code == expected
 
 
 def test_product_update_logs_static_event(staff_client, stored_catalog, monkeypatch):
     logger = Mock()
     monkeypatch.setattr(product_service, "logger", logger)
-    assert staff_client.put(f"/productos/{stored_catalog[0]['id']}", json={"nombre": "Varela", "precio": "60.00"}).status_code == 200
+    assert staff_client.put(f"/productos/{stored_catalog[0]['id']}", json={"nombre": "CristianVarela", "precio": "60.00"}).status_code == 200
     logger.info.assert_called_once_with("Modelo de calzado actualizado")
 
 

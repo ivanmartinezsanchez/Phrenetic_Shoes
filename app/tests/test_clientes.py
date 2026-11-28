@@ -434,7 +434,7 @@ def test_deactivation_preserves_order_history_and_stock(
     staff_client, db_session, stored_clients
 ):
     original = stored_clients[0]
-    product = Producto(nombre="Varela", precio=Decimal("49.90"))
+    product = Producto(nombre="CristianVarela", precio=Decimal("49.90"))
     variant = Variante(producto=product, talla="38", color="verde", stock=3)
     order = Pedido(cliente_id=original["id"])
     detail = DetallePedido(

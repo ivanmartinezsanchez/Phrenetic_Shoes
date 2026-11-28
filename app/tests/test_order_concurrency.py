@@ -24,7 +24,7 @@ def concurrent_order_api(test_engine):
         verify_test_connection(connection)
         with Session(bind=connection) as session:
             customers = [Cliente(nombre="Concurrente", email=f"pedido.concurrente{i}@example.com") for i in range(2)]
-            products = [Producto(nombre=name, precio=Decimal("49.90")) for name in ["Varela", "WaveSound"]]
+            products = [Producto(nombre=name, precio=Decimal("49.90")) for name in ["CristianVarela", "WaveSound"]]
             variants = [Variante(producto=p, talla="36", color="verde", stock=5) for p in products]
             session.add_all(customers + variants)
             session.flush()

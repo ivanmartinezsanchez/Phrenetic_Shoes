@@ -24,7 +24,7 @@ def concurrent_stock_api(test_engine):
     with test_engine.begin() as connection:
         verify_test_connection(connection)
         with Session(bind=connection) as session:
-            product = Producto(nombre="Varela", precio=Decimal("49.90"))
+            product = Producto(nombre="CristianVarela", precio=Decimal("49.90"))
             variant = Variante(producto=product, talla="36", color="verde", stock=5)
             session.add(variant)
             session.flush()

@@ -11,7 +11,7 @@ from app.services import pedidos as order_service
 @pytest.fixture
 def order_catalog(db_session):
     customer = Cliente(nombre="Pedido", email="pedido@example.com")
-    first = Producto(nombre="Varela", precio=Decimal("49.90"))
+    first = Producto(nombre="CristianVarela", precio=Decimal("49.90"))
     second = Producto(nombre="WaveSound", precio=Decimal("69.90"))
     variants = [Variante(producto=first, talla="36", color="verde", stock=5),
                 Variante(producto=second, talla="38", color="rojo", stock=3)]

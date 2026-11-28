@@ -30,7 +30,7 @@ router = APIRouter(prefix="/productos", tags=["Catálogo"], responses={
     summary="Registrar un modelo de calzado",
     description=(
         "Crea un modelo activo con precio final en EUR y marca y descripción opcionales. "
-        "El generador actual de SKU reconoce Varela, WaveSound y MonicaOsmo. "
+        "El generador actual de SKU reconoce CristianVarela, WaveSound y MonicaOsmo. "
         "Para crear variantes de otros nombres hay que ampliar su mapa de códigos."
     ),
     responses={

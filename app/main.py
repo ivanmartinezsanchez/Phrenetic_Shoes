@@ -1,8 +1,11 @@
 """Aplicación HTTP de Zapatería Phrenetic."""
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router as api_router
 from app.services.cache import close_catalog_cache
@@ -40,3 +43,26 @@ app.include_router(api_router)
 def health_check() -> dict[str, str]:
     """Comprueba que la aplicación responde."""
     return {"status": "ok"}
+
+
+@app.middleware("http")
+async def frontend_headers(request, call_next):
+    response = await call_next(request)
+    if request.url.path == "/app" or request.url.path.startswith("/app/"):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self'; "
+            "img-src 'self' data:; connect-src 'self'; object-src 'none'; "
+            "base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        )
+    return response
+
+
+@app.get("/", include_in_schema=False)
+def frontend_entry():
+    return RedirectResponse("/app/")
+
+
+app.mount("/app", StaticFiles(directory=Path(__file__).resolve().parents[1] / "frontend", html=True), name="frontend")

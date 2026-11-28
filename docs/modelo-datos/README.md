@@ -25,7 +25,7 @@ Un cliente puede tener muchos pedidos; un pedido válido contiene una o varias l
 
 Cada ficha comercial puede tener cero o una cuenta. Una cuenta de rol cliente exige cliente_id único; las de admin y operador tienen ese campo vacío. Los clientes pueden seguir existiendo sin usuario. El diagrama representa seis entidades y cinco relaciones.
 
-Catálogo inicial: Varela, WaveSound y MonicaOsmo; tallas 36–40 sin medias tallas; colores verde, amarillo y rojo. Se crean seis variantes de ejemplo, no todas las combinaciones posibles.
+Catálogo inicial: CristianVarela, WaveSound y MonicaOsmo; tallas 36–40 sin medias tallas; colores verde, amarillo y rojo. Se crean seis variantes de ejemplo, no todas las combinaciones posibles.
 
 ## Mantener el documento
 

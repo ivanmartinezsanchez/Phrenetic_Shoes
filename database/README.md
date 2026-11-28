@@ -7,6 +7,7 @@
 - `002_datos_ejemplo.sql`: dos clientes ficticios, tres modelos y seis variantes.
 - `003_pruebas_restricciones.sql`: pruebas repetibles sobre los datos iniciales; revierte sus inserciones y actualizaciones.
 - `004_usuarios.sql`: ampliación incremental que añade cuentas y su relación con clientes, sin crear usuarios iniciales.
+- `005_cristianvarela.sql`: actualización repetible del nombre del modelo y del mapa SKU; conserva el prefijo VAR y los registros existentes.
 
 El modelo y su diccionario están en [docs/modelo-datos](../docs/modelo-datos/README.md). 001 y 002 son de inicialización y se ejecutan una sola vez en una base vacía. 004 es una ampliación incremental: se aplica una vez después de 001, también sobre una base con datos. 003 solo comprueba restricciones y revierte sus datos de prueba. No contienen `DROP` ni deben usarse para reinicializar una base con trabajo previo.
 
@@ -75,7 +76,7 @@ psql -X -v ON_ERROR_STOP=1 -h localhost -p 5432 -U postgres -d phrenetic_dev -f 
 
 ## SKU automático y límites del catálogo inicial
 
-El trigger genera `VAR-36-VER`, por ejemplo, al insertar una variante. La aplicación omite el campo SKU en el alta. El mapa actual reconoce Varela, WaveSound y MonicaOsmo, con códigos VAR/WAVE/MON, y VER/AMA/ROJ para colores.
+El trigger genera `VAR-36-VER`, por ejemplo, al insertar una variante. La aplicación omite el campo SKU en el alta. El mapa actual reconoce CristianVarela, WaveSound y MonicaOsmo, con códigos VAR/WAVE/MON, y VER/AMA/ROJ para colores.
 
 El trigger impide transformar una variante existente cambiando producto, talla, color o SKU. Stock y activo sí pueden cambiar. Para otra combinación se crea otra variante y se desactiva la anterior.
 
@@ -184,7 +185,7 @@ with get_session_factory()() as session:
 PY
 ~~~
 
-Con el catálogo inicial se obtiene VAR-36-VER, Varela y 49.90.
+Con el catálogo inicial se obtiene VAR-36-VER, CristianVarela y 49.90.
 El esquema se prepara mediante SQL. La aplicación utiliza los metadatos para
 consultar y persistir sobre las tablas existentes.
 
@@ -192,3 +193,21 @@ La verificación de esta entrega contrastó columnas, tipos, nulabilidad e ident
 con phrenetic_dev mediante lectura. En PostgreSQL temporal se comprobó también
 inserción de variante con SKU generado, valores por defecto, pedido con detalle,
 precio histórico y rechazo de borrado de un producto referenciado.
+
+
+## Actualizar el nombre del modelo
+
+El nombre actual es CristianVarela. En una base existente, ejecutar
+005_cristianvarela.sql en Query Tool sobre la base correcta. El script actualiza
+el nombre anterior y reemplaza la función de SKU sin recrear tablas, variantes
+ni pedidos. Conserva VAR como prefijo y puede repetirse. Usa una transacción
+y límites de espera: si falla, comprobar el error y ejecutar ROLLBACK si queda
+una transacción abierta antes de repetir. No repetir 001 ni 002.
+
+En una instalación nueva, 001 y 002 ya usan CristianVarela; 005 también puede
+ejecutarse después de 004 para mantener la misma secuencia de preparación.
+La preparación automática de phrenetic_test aplica 005 tras validar el esquema.
+Una modificación por SQL directo no invalida Redis: esperar el TTL del catálogo
+(30 segundos por defecto) antes de verificarlo en la API, o invalidar la caché
+mediante el mecanismo de la aplicación. pgAdmin muestra el nombre actualizado
+al volver a ejecutar la consulta de productos.

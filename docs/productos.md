@@ -35,7 +35,7 @@ pulsar Try it out y utilizar este ejemplo.
 
 ~~~json
 {
-  "nombre": "Varela",
+  "nombre": "CristianVarela",
   "precio": "49.90",
   "marca": "Phrenetic",
   "descripcion": "Modelo de calzado."
@@ -48,7 +48,7 @@ se devuelven como null.
 
 Cada ejecución válida guarda un registro en la base configurada.
 El esquema identifica los modelos por ID y permite nombres repetidos.
-Varela, WaveSound y MonicaOsmo ya existen al aplicar los ejemplos SQL.
+CristianVarela, WaveSound y MonicaOsmo ya existen al aplicar los ejemplos SQL.
 
 ## Alcance del SKU
 
@@ -56,7 +56,7 @@ El trigger actual reconoce estos nombres, ignorando mayúsculas y espacios exter
 
 | Modelo | Código |
 |---|---|
-| Varela | VAR |
+| CristianVarela | VAR |
 | WaveSound | WAVE |
 | MonicaOsmo | MON |
 
@@ -116,7 +116,7 @@ adicional no consume otro puesto en la página. Los parámetros inválidos dan 4
 En Swagger, abrir GET /productos, pulsar Try it out y probar:
 
 1. Sin filtros: consultar el catálogo completo por páginas.
-2. modelo=Varela, talla=36, color=verde, disponible=true: buscar esa combinación.
+2. modelo=CristianVarela, talla=36, color=verde, disponible=true: buscar esa combinación.
 3. limit=2 y offset=0; después offset=2: recorrer páginas.
 4. disponible=false: revisar variantes sin disponibilidad.
 

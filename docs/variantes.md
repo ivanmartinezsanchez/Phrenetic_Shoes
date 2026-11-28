@@ -22,11 +22,11 @@ la base establece activo=true.
 
 | Modelo | Código |
 |---|---|
-| Varela | VAR |
+| CristianVarela | VAR |
 | WaveSound | WAVE |
 | MonicaOsmo | MON |
 
-Los códigos de color son VER, AMA y ROJ. Por ejemplo, Varela talla 38 rojo
+Los códigos de color son VER, AMA y ROJ. Por ejemplo, CristianVarela talla 38 rojo
 produce VAR-38-ROJ. El nombre del modelo se compara ignorando mayúsculas y espacios
 exteriores simples, conforme a la función SQL existente.
 
@@ -59,7 +59,7 @@ rechaza los duplicados, incluso si llegan peticiones simultáneas.
    ```
 
 5. Execute debe devolver 201 con id, producto_id, sku, talla, color, stock y activo.
-   En el ejemplo de Varela el SKU será VAR-38-ROJ. Los IDs dependen de tu base.
+   En el ejemplo de CristianVarela el SKU será VAR-38-ROJ. Los IDs dependen de tu base.
 6. Consultar de nuevo el modelo para ver su nueva variante y el precio común.
 
 Cada petición válida crea un registro persistente. Repetir la misma petición

@@ -48,7 +48,7 @@ def test_previous_test_commit_was_rolled_back(db_session):
 
 def test_server_defaults_sku_and_order_relationships(db_session):
     customer = Cliente(nombre="Cliente ficticio", email=f"{uuid4()}@example.com")
-    product = Producto(nombre="Varela", precio=Decimal("49.90"))
+    product = Producto(nombre="CristianVarela", precio=Decimal("49.90"))
     variant = Variante(producto=product, talla="36", color="verde", stock=5)
     order = Pedido(cliente=customer)
     detail = DetallePedido(

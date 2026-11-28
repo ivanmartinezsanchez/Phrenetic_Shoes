@@ -96,6 +96,9 @@ def _prepare_schema(connection: psycopg.Connection) -> None:
         raise RuntimeError("La tabla usuarios existente no corresponde al esquema esperado.")
 
 
+    # Actualización repetible del mapa SKU y del nombre del modelo.
+    connection.execute((folder / "005_cristianvarela.sql").read_text(encoding="utf-8"), prepare=False)
+
 
 if __name__ == "__main__":
     try:

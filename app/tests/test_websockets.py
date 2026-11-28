@@ -266,7 +266,7 @@ def test_event_settings_reject_invalid_origins(origins):
 def test_rejected_stock_mutation_emits_no_event(staff_client, ws_runtime, monkeypatch):
     from unittest.mock import Mock
     from app.services import variantes
-    product = staff_client.post("/productos", json={"nombre": "Varela", "precio": "49.90"}).json()
+    product = staff_client.post("/productos", json={"nombre": "CristianVarela", "precio": "49.90"}).json()
     variant = staff_client.post("/variantes", json={"producto_id": product["id"], "talla": "36", "color": "verde", "stock": 1}).json()
     emit = Mock()
     monkeypatch.setattr(variantes, "emit_events", emit)
@@ -283,13 +283,13 @@ def test_commit_failure_emits_no_event(monkeypatch):
     session = Mock()
     session.commit.side_effect = RuntimeError("commit rejected")
     with pytest.raises(RuntimeError):
-        productos.create_product(session, ProductoCreate(nombre="Varela", precio="49.90"))
+        productos.create_product(session, ProductoCreate(nombre="CristianVarela", precio="49.90"))
     emit.assert_not_called()
 
 
 @pytest.mark.parametrize("transition", ["cancelar", "completar"])
 def test_confirmed_order_and_transition_emit_expected_events(staff_client, ws_runtime, accounts, auth_runtime, transition):
-    product = staff_client.post("/productos", json={"nombre": "Varela", "precio": "49.90"}).json()
+    product = staff_client.post("/productos", json={"nombre": "CristianVarela", "precio": "49.90"}).json()
     variant = staff_client.post("/variantes", json={"producto_id": product["id"], "talla": "36", "color": "verde", "stock": 5}).json()
     body = {"cliente_id": accounts[2].cliente_id, "lineas": [{"variante_id": variant["id"], "cantidad": 2}]}
     with staff_client.websocket_connect("/ws/eventos", headers={"Origin": ORIGIN}) as socket:

@@ -134,7 +134,7 @@ def test_cache_hit_expiration_and_invalidation():
     {"user_id": 2}, {"role": "cliente"},
     {"filters": {"limit": 1, "offset": 0}},
     {"filters": {"limit": 20, "offset": 1}},
-    {"filters": {"modelo": "Varela"}}, {"filters": {"talla": "36"}},
+    {"filters": {"modelo": "CristianVarela"}}, {"filters": {"talla": "36"}},
     {"filters": {"color": "verde"}}, {"filters": {"activo": True}},
     {"filters": {"disponible": True}},
 ])
@@ -259,7 +259,7 @@ def cached_api(client, monkeypatch):
 
 @pytest.fixture
 def cache_catalog(staff_client):
-    product = staff_client.post("/productos", json={"nombre": "Varela", "precio": "49.90"}).json()
+    product = staff_client.post("/productos", json={"nombre": "CristianVarela", "precio": "49.90"}).json()
     variant = staff_client.post("/variantes", json={"producto_id": product["id"], "talla": "36", "color": "verde", "stock": 5}).json()
     return product, variant
 
@@ -301,7 +301,7 @@ def test_confirmed_changes_invalidate_http_catalog(staff_client, cached_api, cac
     if operation == "product_create":
         response = staff_client.post("/productos", json={"nombre": "MonicaOsmo", "precio": "39.90"})
     elif operation == "price":
-        response = staff_client.put(f"/productos/{product['id']}", json={"nombre": "Varela", "precio": "59.90"})
+        response = staff_client.put(f"/productos/{product['id']}", json={"nombre": "CristianVarela", "precio": "59.90"})
     elif operation == "product_disable":
         response = staff_client.delete(f"/productos/{product['id']}")
     elif operation == "variant_create":
@@ -370,7 +370,7 @@ def test_commit_failure_does_not_invalidate_catalog(monkeypatch):
     session = Mock()
     session.commit.side_effect = RuntimeError("commit rejected")
     with pytest.raises(RuntimeError, match="commit rejected"):
-        productos.create_product(session, ProductoCreate(nombre="Varela", precio="49.90"))
+        productos.create_product(session, ProductoCreate(nombre="CristianVarela", precio="49.90"))
     invalidate.assert_not_called()
 
 

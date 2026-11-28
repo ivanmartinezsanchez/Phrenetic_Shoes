@@ -1,0 +1,172 @@
+import { request } from "./api.js";
+import { formatEuro } from "./format.js";
+import { currentSession, onSessionChange, signIn, signOut, validateSession } from "./auth.js";
+
+const $ = (id) => document.getElementById(id);
+const roleNames = { admin: "Administración", operador: "Operaciones", cliente: "Cliente" };
+const stateNames = { pendiente: "Pendiente", completado: "Completado", cancelado: "Cancelado" };
+const shortDate = new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "short", year: "numeric" });
+let dashboardRequest;
+let dashboardGeneration = 0;
+let lastValidation = 0;
+function setText(id, text) { $(id).textContent = text; }
+function staff(user) { return user.rol === "admin" || user.rol === "operador"; }
+function concealPassword() {
+  $("password").type = "password";
+  setText("toggle-password", "Mostrar");
+  $("toggle-password").setAttribute("aria-label", "Mostrar contraseña");
+  $("toggle-password").setAttribute("aria-pressed", "false");
+}
+function closeMenu() { if ($("mobile-menu").open) $("mobile-menu").close(); $("menu-button").setAttribute("aria-expanded", "false"); }
+function route(focus = true) {
+  if (!currentSession()) return;
+  const account = location.hash === "#cuenta";
+  $("home-panel").hidden = account;
+  $("account-panel").hidden = !account;
+  document.querySelectorAll("[data-nav]").forEach((item) => {
+    if (item.dataset.nav === (account ? "cuenta" : "inicio")) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
+  document.title = `${account ? "Mi cuenta" : "Inicio"} · Phrenetic`;
+  closeMenu();
+  if (focus) requestAnimationFrame(() => $(account ? "account-title" : "home-title").focus());
+}
+function displayUser(session) {
+  const { user } = session;
+  const words = user.nombre.trim().split(/\s+/).filter(Boolean);
+  const initials = words.slice(0, 2).map((word) => Array.from(word)[0]).join("").toLocaleUpperCase("es");
+  document.querySelectorAll("[data-person-name]").forEach((item) => { item.textContent = user.nombre; });
+  document.querySelectorAll("[data-person-role]").forEach((item) => { item.textContent = roleNames[user.rol]; });
+  document.querySelectorAll("[data-initials]").forEach((item) => { item.textContent = initials || "P"; });
+  document.querySelectorAll(".staff-only").forEach((item) => { item.hidden = !staff(user); });
+  setText("greeting-name", words[0] || "de nuevo");
+  setText("account-email", user.email);
+  setText("account-expiry", `Hasta las ${new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(new Date(session.expiresAt))}`);
+  setText("home-subtitle", staff(user) ? "Todo preparado para seguir el ritmo de tu tienda." : "Tu catálogo y tus pedidos, en un mismo lugar.");
+  setText("orders-label", staff(user) ? "Pedidos" : "Mis pedidos");
+  setText("today", new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", year: "numeric" }).format(new Date()));
+}
+function renderOrders(orders) {
+  $("orders-body").replaceChildren();
+  $("orders-empty").hidden = orders.length !== 0;
+  $("orders-table-wrap").hidden = orders.length === 0;
+  for (const order of orders) {
+    const row = document.createElement("tr");
+    for (const text of [`#${order.id}`, shortDate.format(new Date(order.fecha_creacion))]) {
+      const cell = document.createElement("td"); cell.textContent = text; row.append(cell);
+    }
+    const stateCell = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = `state-badge state-${Object.hasOwn(stateNames, order.estado) ? order.estado : "pendiente"}`;
+    badge.textContent = stateNames[order.estado] || "Sin información";
+    stateCell.append(badge); row.append(stateCell);
+    const total = document.createElement("td"); total.className = "amount";
+    total.textContent = formatEuro(order.total); row.append(total);
+    $("orders-body").append(row);
+  }
+}
+async function refreshDashboard() {
+  const session = currentSession();
+  if (!session) return;
+  dashboardRequest?.abort();
+  const controller = new AbortController(); dashboardRequest = controller;
+  const generation = ++dashboardGeneration;
+  $("dashboard-error").hidden = true;
+  $("orders-empty").hidden = true;
+  $("orders-table-wrap").hidden = true;
+  $("refresh-dashboard").disabled = true;
+  $("home-panel").setAttribute("aria-busy", "true");
+  setText("dashboard-status", "Cargando el resumen…");
+  for (const id of ["products-count", "orders-count", "customers-count"]) { setText(id, "—"); $(id).classList.add("is-loading"); }
+  const options = { token: session.token, signal: controller.signal };
+  const queries = [request("/productos?limit=1", options), request("/pedidos?limit=3", options)];
+  if (staff(session.user)) queries.push(request("/clientes?limit=1", options));
+  const results = await Promise.allSettled(queries);
+  if (generation !== dashboardGeneration || currentSession() !== session || controller.signal.aborted) return;
+  if (results.some((result) => result.status === "rejected" && result.reason.status === 401)) { signOut("expired"); return; }
+  const countIds = ["products-count", "orders-count", "customers-count"];
+  let errors = false;
+  results.forEach((result, index) => {
+    $(countIds[index]).classList.remove("is-loading");
+    if (result.status === "fulfilled" && Number.isSafeInteger(result.value.total)) {
+      setText(countIds[index], String(result.value.total));
+      if (index === 1) renderOrders(result.value.items);
+    } else { errors = true; setText(countIds[index], "—"); }
+  });
+  setText("dashboard-status", errors ? "Parte del resumen no está disponible." : "Resumen actualizado.");
+  if (errors) { setText("dashboard-error", "No hemos podido cargar todo el resumen. Pulsa Actualizar para volver a intentarlo."); $("dashboard-error").hidden = false; }
+  $("refresh-dashboard").disabled = false;
+  $("home-panel").setAttribute("aria-busy", "false");
+}
+onSessionChange((session, reason) => {
+  if (!session) {
+    dashboardGeneration += 1; dashboardRequest?.abort();
+    closeMenu();
+    $("workspace-view").hidden = true; $("access-view").hidden = false;
+    $("orders-body").replaceChildren();
+    document.querySelectorAll("[data-person-name],[data-person-role],[data-initials]").forEach((item) => { item.textContent = ""; });
+    for (const id of ["account-email", "account-expiry", "greeting-name", "home-subtitle"]) setText(id, "");
+    for (const id of ["products-count", "orders-count", "customers-count"]) setText(id, "—");
+    concealPassword();
+    $("password").value = "";
+    history.replaceState(null, "", location.pathname + location.search);
+    document.title = "Acceso · Phrenetic";
+    const messages = { expired: "Tu sesión ha caducado o ya no está disponible. Vuelve a entrar.", logout: "Has cerrado tu sesión correctamente.", unavailable: "Tu cuenta ya no está disponible. Inicia sesión de nuevo." };
+    setText("session-notice", messages[reason] || ""); $("session-notice").hidden = !messages[reason];
+    $("email").focus();
+    return;
+  }
+  $("session-notice").hidden = true;
+  $("login-error").hidden = true;
+  $("access-view").hidden = true; $("workspace-view").hidden = false;
+  displayUser(session); route(reason === "login");
+  void refreshDashboard();
+});
+$("login-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if ($("login-fields").disabled) return;
+  const email = $("email").value;
+  const password = $("password").value;
+  $("password").value = "";
+  concealPassword();
+  $("login-error").hidden = true; $("session-notice").hidden = true;
+  $("login-fields").disabled = true;
+  $("login-form").setAttribute("aria-busy", "true");
+  setText("login-button-label", "Entrando…");
+  try { await signIn(email, password); }
+  catch (error) {
+    if (error.name !== "AbortError") { setText("login-error", error.message || "No se ha podido iniciar sesión."); $("login-error").hidden = false; $("login-error").focus(); }
+  } finally {
+    $("login-fields").disabled = false;
+    $("login-form").setAttribute("aria-busy", "false");
+    setText("login-button-label", "Entrar en mi espacio");
+  }
+});
+$("toggle-password").addEventListener("click", () => {
+  const show = $("password").type === "password";
+  $("password").type = show ? "text" : "password";
+  setText("toggle-password", show ? "Ocultar" : "Mostrar");
+  $("toggle-password").setAttribute("aria-label", show ? "Ocultar contraseña" : "Mostrar contraseña");
+  $("toggle-password").setAttribute("aria-pressed", String(show));
+});
+document.querySelectorAll("[data-logout]").forEach((button) => button.addEventListener("click", () => signOut()));
+$("refresh-dashboard").addEventListener("click", () => void refreshDashboard());
+$("menu-button").addEventListener("click", () => { $("mobile-menu").showModal(); $("menu-button").setAttribute("aria-expanded", "true"); });
+$("close-menu").addEventListener("click", closeMenu);
+$("mobile-menu").addEventListener("keydown", (event) => {
+  if (event.key !== "Tab") return;
+  const controls = Array.from($("mobile-menu").querySelectorAll("a[href],button:not([disabled])"))
+    .filter((item) => item.getClientRects().length > 0);
+  const first = controls[0]; const last = controls.at(-1);
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+});
+$("mobile-menu").addEventListener("close", () => $("menu-button").setAttribute("aria-expanded", "false"));
+$("mobile-menu").querySelectorAll("a").forEach((link) => link.addEventListener("click", () => { closeMenu(); if (location.hash === link.hash) route(); }));
+window.addEventListener("hashchange", () => route());
+window.matchMedia("(min-width: 900px)").addEventListener("change", (event) => { if (event.matches) closeMenu(); });
+function checkSession() { if (!document.hidden && Date.now() - lastValidation > 5000) { lastValidation = Date.now(); void validateSession(); } }
+window.addEventListener("focus", checkSession);
+document.addEventListener("visibilitychange", checkSession);
+setInterval(checkSession, 60000);
+document.title = "Acceso · Phrenetic";

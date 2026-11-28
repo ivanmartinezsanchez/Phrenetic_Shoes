@@ -1,0 +1,38 @@
+export class ApiError extends Error {
+  constructor(message, status = 0) { super(message); this.name = "ApiError"; this.status = status; }
+}
+
+export async function request(path, { token, body, method = "GET", signal } = {}) {
+  if (!path.startsWith("/") || path.startsWith("//")) throw new ApiError("Dirección de solicitud no válida.");
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const timeout = setTimeout(abort, 8000);
+  try {
+    const headers = { Accept: "application/json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(path, { method, headers, body, signal: controller.signal,
+      cache: "no-store", credentials: "omit", redirect: "error" });
+    if (!response.ok) {
+      if (response.status === 401) throw new ApiError("Tu sesión no es válida. Inicia sesión de nuevo.", 401);
+      if (response.status === 403) throw new ApiError("Tu cuenta no tiene permiso para esta operación.", 403);
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get("Retry-After"));
+        const wait = Number.isInteger(seconds) && seconds > 0 && seconds <= 3600 ? ` Espera ${seconds} segundos.` : " Inténtalo más tarde.";
+        throw new ApiError(`Has realizado demasiados intentos.${wait}`, 429);
+      }
+      if (response.status === 422) throw new ApiError("Revisa los datos e inténtalo de nuevo.", 422);
+      throw new ApiError("No hemos podido completar la solicitud. Inténtalo de nuevo.", response.status);
+    }
+    return await response.json();
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (signal?.aborted) throw new DOMException("Operación cancelada", "AbortError");
+    if (controller.signal.aborted) throw new ApiError("La conexión tarda demasiado. Inténtalo de nuevo.");
+    throw new ApiError("No hay conexión con el servicio. Comprueba tu conexión e inténtalo de nuevo.");
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener("abort", abort);
+  }
+}
