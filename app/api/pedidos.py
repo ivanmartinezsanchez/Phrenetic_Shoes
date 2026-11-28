@@ -1,12 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db
 from app.modelos import Pedido
-from app.schemas.pedido import PedidoCreate, PedidoRead
-from app.services.pedidos import create_order
+from app.schemas.pedido import PedidoConsulta, PedidoCreate, PedidoPage, PedidoRead
+from app.services.pedidos import create_order, get_order, list_orders
 
 router = APIRouter(prefix="/pedidos", tags=["Pedidos"])
 
@@ -33,3 +33,38 @@ def register_order(
     session: Annotated[Session, Depends(get_db)],
 ) -> Pedido:
     return create_order(session, data)
+
+
+@router.get(
+    "",
+    response_model=PedidoPage,
+    summary="Consultar pedidos por páginas",
+    description=(
+        "Incluye todos los estados, ordenados por fecha e ID descendentes. "
+        "Muestra cliente y variantes actuales e importes calculados con el precio "
+        "histórico de cada detalle. total cuenta pedidos antes de paginar."
+    ),
+)
+def read_orders(
+    session: Annotated[Session, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
+) -> PedidoPage:
+    return list_orders(session, limit, offset)
+
+
+@router.get(
+    "/{pedido_id}",
+    response_model=PedidoConsulta,
+    summary="Consultar un pedido con sus detalles",
+    description=(
+        "Incluye cliente, variantes, cantidades, precios históricos, subtotales y total. "
+        "Consultar no modifica el pedido ni las existencias."
+    ),
+    responses={404: {"description": "El pedido no existe."}},
+)
+def read_order(
+    pedido_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    session: Annotated[Session, Depends(get_db)],
+) -> Pedido:
+    return get_order(session, pedido_id)

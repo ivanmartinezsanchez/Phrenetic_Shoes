@@ -1,10 +1,10 @@
 import logging
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
 
 from app.modelos import Cliente, DetallePedido, Pedido, Producto, Variante
-from app.schemas.pedido import PedidoCreate
+from app.schemas.pedido import PedidoCreate, PedidoPage
 from app.utils.exceptions import ResourceConflictError, ResourceNotFoundError
 
 logger = logging.getLogger("phrenetic")
@@ -60,4 +60,30 @@ def create_order(session: Session, data: PedidoCreate) -> Pedido:
     session.add(order)
     session.commit()
     logger.info("Pedido registrado")
+    return order
+
+
+def _order_read_options():
+    return (
+        selectinload(Pedido.cliente),
+        selectinload(Pedido.detalles).selectinload(DetallePedido.variante),
+    )
+
+
+def list_orders(session: Session, limit: int, offset: int) -> PedidoPage:
+    total = session.scalar(select(func.count()).select_from(Pedido))
+    orders = session.scalars(
+        select(Pedido).options(*_order_read_options())
+        .order_by(Pedido.fecha_creacion.desc(), Pedido.id.desc())
+        .limit(limit).offset(offset)
+    ).all()
+    return PedidoPage(items=orders, total=total, limit=limit, offset=offset)
+
+
+def get_order(session: Session, order_id: int) -> Pedido:
+    order = session.scalar(
+        select(Pedido).where(Pedido.id == order_id).options(*_order_read_options())
+    )
+    if order is None:
+        raise ResourceNotFoundError("El pedido no existe")
     return order
