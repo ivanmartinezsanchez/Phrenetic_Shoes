@@ -1,6 +1,8 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi.exceptions import RequestValidationError
+from pydantic import AwareDatetime
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db
@@ -42,15 +44,26 @@ def register_order(
     description=(
         "Incluye todos los estados, ordenados por fecha e ID descendentes. "
         "Muestra cliente y variantes actuales e importes calculados con el precio "
-        "histórico de cada detalle. total cuenta pedidos antes de paginar."
+        "histórico de cada detalle. Filtra por cliente, estado y fechas ISO 8601 con "
+        "zona horaria. Los extremos del rango son inclusivos. total cuenta solo "
+        "las coincidencias antes de paginar."
     ),
 )
 def read_orders(
     session: Annotated[Session, Depends(get_db)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
+    cliente_id: Annotated[int | None, Query(gt=0, le=9223372036854775807)] = None,
+    estado: Literal["pendiente", "completado", "cancelado"] | None = None,
+    desde: AwareDatetime | None = None,
+    hasta: AwareDatetime | None = None,
 ) -> PedidoPage:
-    return list_orders(session, limit, offset)
+    if desde is not None and hasta is not None and desde > hasta:
+        raise RequestValidationError([{
+            "loc": ("query", "hasta"), "msg": "El fin es anterior al inicio",
+            "type": "value_error",
+        }])
+    return list_orders(session, limit, offset, cliente_id, estado, desde, hasta)
 
 
 @router.get(

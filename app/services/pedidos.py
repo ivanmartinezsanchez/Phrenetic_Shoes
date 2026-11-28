@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -70,10 +71,23 @@ def _order_read_options():
     )
 
 
-def list_orders(session: Session, limit: int, offset: int) -> PedidoPage:
-    total = session.scalar(select(func.count()).select_from(Pedido))
+def list_orders(
+    session: Session, limit: int, offset: int,
+    cliente_id: int | None = None, estado: str | None = None,
+    desde: datetime | None = None, hasta: datetime | None = None,
+) -> PedidoPage:
+    statement = select(Pedido)
+    if cliente_id is not None:
+        statement = statement.where(Pedido.cliente_id == cliente_id)
+    if estado is not None:
+        statement = statement.where(Pedido.estado == estado)
+    if desde is not None:
+        statement = statement.where(Pedido.fecha_creacion >= desde)
+    if hasta is not None:
+        statement = statement.where(Pedido.fecha_creacion <= hasta)
+    total = session.scalar(select(func.count()).select_from(statement.subquery()))
     orders = session.scalars(
-        select(Pedido).options(*_order_read_options())
+        statement.options(*_order_read_options())
         .order_by(Pedido.fecha_creacion.desc(), Pedido.id.desc())
         .limit(limit).offset(offset)
     ).all()
