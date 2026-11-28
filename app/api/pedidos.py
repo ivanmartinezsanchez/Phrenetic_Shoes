@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_db
 from app.modelos import Pedido
 from app.schemas.pedido import PedidoConsulta, PedidoCreate, PedidoPage, PedidoRead
-from app.services.pedidos import create_order, get_order, list_orders
+from app.services.pedidos import complete_order, create_order, get_order, list_orders
 
 router = APIRouter(prefix="/pedidos", tags=["Pedidos"])
 
@@ -68,3 +68,24 @@ def read_order(
     session: Annotated[Session, Depends(get_db)],
 ) -> Pedido:
     return get_order(session, pedido_id)
+
+
+@router.post(
+    "/{pedido_id}/completar",
+    response_model=PedidoRead,
+    summary="Completar un pedido pendiente",
+    description=(
+        "Cambia únicamente de pendiente a completado. Conserva el stock ya descontado "
+        "y los importes históricos. No requiere cuerpo. Repetir sobre un pedido "
+        "completado o cancelado devuelve 409."
+    ),
+    responses={
+        404: {"description": "El pedido no existe."},
+        409: {"description": "El pedido no está pendiente."},
+    },
+)
+def finish_order(
+    pedido_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    session: Annotated[Session, Depends(get_db)],
+) -> Pedido:
+    return complete_order(session, pedido_id)

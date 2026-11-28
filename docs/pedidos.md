@@ -91,8 +91,7 @@ automáticos habrá que añadir un contrato de claves de idempotencia persistida
 4. Pulsar Execute una sola vez. Comprobar 201, estado pendiente y los importes.
 5. Consultar las variantes: el stock habrá disminuido en las unidades pedidas.
 
-Esta prueba crea un pedido persistente. Utilizar datos de prueba. Completar y
-cancelar pedidos se implementan en sus próximas tarjetas; no simular una
+Esta prueba crea un pedido persistente. Utilizar datos de prueba. Completar se explica más abajo; cancelar se implementará en su siguiente tarjeta; no simular una
 cancelación mediante un ajuste manual, porque dejaría el pedido pendiente.
 
 ## Archivos y comprobación
@@ -155,3 +154,42 @@ separadas por cada pedido. Las respuestas ampliadas se definen en PedidoConsulta
 DetallePedidoConsulta y PedidoPage. La respuesta de POST conserva su contrato de alta.
 Las pruebas verifican importes históricos, inactivos, todos los estados, listado
 vacío, paginación, desempate, errores, carga agrupada y ausencia de cambios en stock.
+
+## Completar un pedido pendiente
+
+POST /pedidos/{pedido_id}/completar cambia únicamente estado de pendiente a
+completado y devuelve 200 con los mismos campos que la creación del pedido.
+No requiere cuerpo. Conserva cliente_id, fecha, detalles, precios históricos,
+subtotales y total. El stock se descontó al crear el pedido y no se modifica aquí.
+
+Solo se permite completar pendientes. Un pedido completado o cancelado devuelve
+409 con Solo se pueden completar pedidos pendientes. Repetir una petición que
+ya tuvo éxito devuelve 409 y conserva los datos. Un pedido inexistente devuelve
+404; un ID inválido, 422. No permite reabrir pedidos.
+
+La operación bloquea la fila del pedido antes de comprobar su estado. Si dos
+peticiones intentan completarlo simultáneamente, una devuelve 200 y la otra 409.
+Un fallo antes de confirmar revierte el estado. Solo tras confirmar se emite el
+evento Pedido completado, sin datos de entrada.
+
+Un pedido ya aceptado se puede completar aunque el cliente o catálogo se hayan
+desactivado después o las existencias actuales sean cero. Su precio histórico se
+conserva aunque haya cambiado el precio del catálogo. Estas comprobaciones de
+disponibilidad corresponden al alta, que ya reservó las existencias descontándolas.
+
+Para probar en Swagger:
+
+1. Ejecutar GET /pedidos y elegir un pedido pendiente de prueba.
+2. Anotar su ID, total y stock actual de las variantes mediante GET /variantes/{variante_id}.
+3. Abrir POST /pedidos/{pedido_id}/completar, pulsar Try it out, indicar el ID y Execute.
+4. Comprobar 200 y estado=completado, con el mismo total y detalles.
+5. Consultar de nuevo las variantes: deben conservar el stock anotado.
+6. Repetir completar: debe devolver 409 y mantener el pedido completado.
+
+La acción es persistente. Utilizar un pedido de prueba: esta versión no incluye
+reapertura y la cancelación de la siguiente tarjeta solo admitirá pendientes.
+Si todavía no hay pedidos, seguir primero la prueba de creación de esta guía.
+
+Los cambios están en app/api/pedidos.py y app/services/pedidos.py. Las pruebas de
+app/tests/test_pedidos.py y app/tests/test_order_concurrency.py verifican estados,
+repetición, rollback, datos conservados y dos peticiones HTTP simultáneas.
