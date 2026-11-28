@@ -616,3 +616,132 @@ def test_filtered_reads_preserve_data_and_allow_inactive_customer(client, db_ses
     assert response.json()["items"][0]["cliente"]["activo"] is False
     db_session.expunge_all()
     assert client.get("/pedidos").json() == before
+
+
+def csv_rows(response):
+    import csv
+    import io
+    return list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"), newline="")))
+
+
+def test_csv_empty_headers_encoding_and_http(client):
+    response = client.get("/pedidos/exportar.csv")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "text/csv; charset=utf-8"
+    assert response.headers["content-disposition"] == 'attachment; filename="pedidos.csv"'
+    assert response.headers["cache-control"] == "no-store"
+    assert response.content == b'\xef\xbb\xbfid,fecha_creacion,cliente_id,cliente_nombre,estado,total\r\n'
+    assert csv_rows(response) == []
+
+
+def test_csv_one_row_per_order_and_historical_totals(client, db_session, stored_orders, order_catalog):
+    db_session.get(Producto, order_catalog["products"][0]).precio = Decimal("999.00")
+    db_session.commit()
+    response = client.get("/pedidos/exportar.csv")
+    assert response.status_code == 200
+    rows = csv_rows(response)
+    assert len(rows) == 3
+    assert [int(row["id"]) for row in rows] == [o["id"] for o in reversed(stored_orders)]
+    assert all(row["total"] == "119.80" for row in rows)
+    assert all(row["cliente_nombre"] == "Pedido" for row in rows)
+    assert all(row["cliente_id"] == str(order_catalog["customer"]) for row in rows)
+    assert all(row["fecha_creacion"] and row["estado"] == "pendiente" for row in rows)
+
+
+@pytest.mark.parametrize("name", ['María, "López"', "José\nGarcía", "Ángela\r\nMuñoz", "Peña e hijos"])
+def test_csv_escapes_special_characters_and_accents(client, db_session, stored_orders, order_catalog, name):
+    db_session.get(Cliente, order_catalog["customer"]).nombre = name
+    db_session.commit()
+    rows = csv_rows(client.get("/pedidos/exportar.csv"))
+    assert len(rows) == 3
+    assert all(row["cliente_nombre"] == name for row in rows)
+    assert all(set(row) == {"id", "fecha_creacion", "cliente_id", "cliente_nombre", "estado", "total"} for row in rows)
+
+
+@pytest.mark.parametrize("name", ['=HYPERLINK("https://example.com")', "+SUM(1,2)", "-1+2", "@SUM(1,2)", "  =1+1", "\tNombre", "\rNombre", "\nNombre", " \t@formula"])
+def test_csv_neutralizes_spreadsheet_formulas(client, db_session, stored_orders, order_catalog, name):
+    db_session.get(Cliente, order_catalog["customer"]).nombre = name
+    db_session.commit()
+    rows = csv_rows(client.get("/pedidos/exportar.csv"))
+    assert all(row["cliente_nombre"] == "'" + name for row in rows)
+    db_session.expunge_all()
+    assert db_session.get(Cliente, order_catalog["customer"]).nombre == name
+
+
+@pytest.mark.parametrize("params", [
+    {"estado": "pendiente"}, {"estado": "cancelado"},
+    {"desde": "2026-11-02T10:00:00Z"},
+    {"hasta": "2026-11-02T10:00:00Z"},
+    {"desde": "2026-11-02T12:00:00+02:00", "hasta": "2026-11-02T05:00:00-05:00"},
+    {"estado": "pendiente", "desde": "2026-11-02T00:00:00Z", "hasta": "2026-11-03T23:59:59Z"},
+    {"cliente_id": 9223372036854775807},
+])
+def test_csv_matches_filtered_list(client, filter_orders, params):
+    params = {"cliente_id": filter_orders["first_customer"], **params}
+    expected = client.get("/pedidos", params=params).json()["items"]
+    response = client.get("/pedidos/exportar.csv", params=params)
+    assert response.status_code == 200
+    rows = csv_rows(response)
+    assert [int(row["id"]) for row in rows] == [order["id"] for order in expected]
+    assert [row["total"] for row in rows] == [order["total"] for order in expected]
+
+
+@pytest.mark.parametrize("params", [
+    {"cliente_id": 0}, {"cliente_id": 9223372036854775808}, {"estado": "otro"},
+    {"desde": "ayer"}, {"hasta": "2026-02-30T00:00:00Z"},
+    {"desde": "2026-11-01T00:00:00"},
+    {"desde": "2026-11-02T00:00:00Z", "hasta": "2026-11-01T00:00:00Z"},
+])
+def test_csv_invalid_filters_rejected(client, params):
+    response = client.get("/pedidos/exportar.csv", params=params)
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+
+
+def test_csv_exports_all_matches_beyond_page_size(client, db_session, order_catalog):
+    for _ in range(25):
+        order = Pedido(cliente_id=order_catalog["customer"])
+        order.detalles = [DetallePedido(variante_id=order_catalog["variants"][0], cantidad=1, precio_unitario=Decimal("49.90"))]
+        db_session.add(order)
+    db_session.commit()
+    db_session.expunge_all()
+    page = client.get("/pedidos").json()
+    assert len(page["items"]) == 20 and page["total"] == 25
+    rows = csv_rows(client.get("/pedidos/exportar.csv"))
+    assert len(rows) == 25
+    assert len({row["id"] for row in rows}) == 25
+    assert all(row["total"] == "49.90" for row in rows)
+
+
+def test_csv_preserves_orders_and_stock_with_inactive_customer(client, db_session, filter_orders):
+    db_session.get(Cliente, filter_orders["first_customer"]).activo = False
+    db_session.commit()
+    db_session.expunge_all()
+    before = client.get("/pedidos").json()
+    response = client.get("/pedidos/exportar.csv")
+    assert response.status_code == 200
+    assert len(csv_rows(response)) == 4
+    db_session.expunge_all()
+    assert client.get("/pedidos").json() == before
+
+
+def test_csv_is_a_single_aggregate_query(client, db_session, stored_orders):
+    from sqlalchemy import event
+    selects = []
+    connection = db_session.connection()
+    def record(conn, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("SELECT"):
+            selects.append(statement)
+    event.listen(connection, "before_cursor_execute", record)
+    try:
+        response = client.get("/pedidos/exportar.csv")
+    finally:
+        event.remove(connection, "before_cursor_execute", record)
+    assert response.status_code == 200
+    assert len(selects) == 1
+
+
+def test_csv_documented_as_download_with_filters(client):
+    operation = client.get("/openapi.json").json()["paths"]["/pedidos/exportar.csv"]["get"]
+    assert "text/csv" in operation["responses"]["200"]["content"]
+    assert {p["name"] for p in operation["parameters"]} == {"cliente_id", "estado", "desde", "hasta"}
