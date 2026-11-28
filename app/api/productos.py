@@ -11,7 +11,9 @@ from app.schemas.producto import (
     ProductoPage,
     ProductoRead,
 )
-from app.services.productos import create_product, get_product, list_products
+from app.services.productos import (
+    create_product, deactivate_product, get_product, list_products, update_product,
+)
 
 router = APIRouter(prefix="/productos", tags=["Catálogo"])
 
@@ -77,3 +79,42 @@ def read_product(
     session: Annotated[Session, Depends(get_db)],
 ) -> Producto:
     return get_product(session, producto_id)
+
+
+@router.put(
+    "/{producto_id}",
+    response_model=ProductoRead,
+    summary="Actualizar un modelo de calzado",
+    description=(
+        "Sustituye nombre, precio, marca y descripción. Nombre y precio son obligatorios. "
+        "Omitir marca o descripción las deja vacías. Conserva el estado y los precios históricos. "
+        "Renombrar un modelo con variantes produce 409 para proteger sus SKU."
+    ),
+    responses={
+        404: {"description": "El modelo de calzado no existe."},
+        409: {"description": "El modelo tiene variantes y no puede renombrarse."},
+    },
+)
+def replace_product(
+    producto_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    data: ProductoCreate,
+    session: Annotated[Session, Depends(get_db)],
+) -> Producto:
+    return update_product(session, producto_id, data)
+
+
+@router.delete(
+    "/{producto_id}",
+    response_model=ProductoRead,
+    summary="Desactivar un modelo de calzado",
+    description=(
+        "Realiza una baja lógica con activo=false y conserva variantes, stock e historial. "
+        "Repetir la operación devuelve el modelo ya inactivo."
+    ),
+    responses={404: {"description": "El modelo de calzado no existe."}},
+)
+def disable_product(
+    producto_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    session: Annotated[Session, Depends(get_db)],
+) -> Producto:
+    return deactivate_product(session, producto_id)

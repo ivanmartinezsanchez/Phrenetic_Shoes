@@ -134,3 +134,34 @@ La relación Producto.variantes fija el orden de sus resultados.
 Las pruebas de catálogo cubren combinaciones de filtros, disponibilidad, modelos
 sin variantes, páginas, límites, errores, orden estable y carga eficiente. También
 comprueban que una consulta filtrada no contamina una consulta posterior completa.
+
+
+## Actualizar y desactivar modelos
+
+PUT /productos/{producto_id} sustituye los datos del modelo. nombre y precio son
+obligatorios; omitir marca o descripcion las deja en null. Se aplican las mismas
+validaciones que al registrar. El ID y activo los controla el servidor. Editar un
+modelo inactivo conserva su estado. Los precios unitarios de pedidos anteriores
+permanecen guardados en detalles_pedido.
+
+El nombre se puede cambiar si el modelo no tiene variantes. Con variantes, cualquier
+cambio de nombre devuelve 409 y descarta toda la actualización, incluido el precio.
+Esto también afecta a cambios de mayúsculas. Se conserva el nombre normalizado
+actual para proteger los SKU. No se modifica la función SQL ni se regeneran códigos.
+Los nombres nuevos siguen sujetos al mapa de códigos descrito arriba antes de
+registrar variantes. Una futura ampliación del mapa requiere revisar ese criterio.
+
+DELETE /productos/{producto_id} devuelve 200 con activo=false. Conserva el modelo,
+sus variantes (incluido su estado individual), stock, pedidos y detalles. Como la
+disponibilidad exige un modelo activo, sus variantes dejan de estar disponibles.
+Repetir DELETE devuelve el mismo resultado. No se incluye reactivación en esta tarea.
+Un modelo inexistente devuelve 404 y un ID inválido, 422.
+
+En Swagger, consultar primero GET /productos/{producto_id}, copiar su nombre y
+probar PUT con ese nombre y un precio positivo. Para conservar marca y descripción,
+enviarlas también. Comprobar con GET el precio actualizado. DELETE desactiva el
+modelo de forma persistente: utilizar un modelo de prueba cuando se quiera ensayar.
+
+El servicio bloquea la fila del modelo durante edición y baja lógica para coordinar
+operaciones concurrentes. Los eventos de registro no contienen los datos enviados.
+Estas operaciones no ejecutan cambios de estructura de la base de datos.

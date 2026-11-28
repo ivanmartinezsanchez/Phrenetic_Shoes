@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.modelos import Producto, Variante
 from app.schemas.producto import ProductoCreate, ProductoPage
-from app.utils.exceptions import ResourceNotFoundError
+from app.utils.exceptions import ResourceConflictError, ResourceNotFoundError
 
 logger = logging.getLogger("phrenetic")
 
@@ -74,4 +74,41 @@ def get_product(session: Session, product_id: int) -> Producto:
     )
     if product is None:
         raise ResourceNotFoundError("El modelo de calzado no existe")
+    return product
+
+
+def _get_product_for_update(session: Session, product_id: int) -> Producto:
+    product = session.scalar(
+        select(Producto).where(Producto.id == product_id).with_for_update()
+    )
+    if product is None:
+        raise ResourceNotFoundError("El modelo de calzado no existe")
+    return product
+
+
+def update_product(
+    session: Session, product_id: int, data: ProductoCreate
+) -> Producto:
+    product = _get_product_for_update(session, product_id)
+    if data.nombre != product.nombre:
+        has_variants = session.scalar(
+            select(Variante.id).where(Variante.producto_id == product_id).limit(1)
+        )
+        if has_variants is not None:
+            raise ResourceConflictError(
+                "No se puede renombrar un modelo con variantes: conserva su nombre para proteger los SKU"
+            )
+    for field, value in data.model_dump().items():
+        setattr(product, field, value)
+    session.commit()
+    logger.info("Modelo de calzado actualizado")
+    return product
+
+
+def deactivate_product(session: Session, product_id: int) -> Producto:
+    product = _get_product_for_update(session, product_id)
+    if product.activo:
+        product.activo = False
+        session.commit()
+        logger.info("Modelo de calzado desactivado")
     return product
