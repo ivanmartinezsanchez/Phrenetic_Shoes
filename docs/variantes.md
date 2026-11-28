@@ -92,3 +92,45 @@ python -m pytest -q
 
 Las pruebas utilizan phrenetic_test con reversión de registros. Esta tarea no
 cambia el esquema, los scripts ni los datos de phrenetic_dev.
+
+
+## Consultar por ID y SKU
+
+GET /variantes/{variante_id} devuelve la variante por su ID entero positivo.
+GET /variantes/sku/{sku} busca el código exacto, incluidas las mayúsculas, por
+ejemplo VAR-38-ROJ. Ambas consultas incluyen variantes inactivas y variantes cuyo
+modelo se ha desactivado. El resultado tiene los mismos siete campos que el alta.
+
+Un ID o SKU inexistente devuelve 404 con el mensaje La variante no existe. Los
+IDs fuera del rango positivo BIGINT y los SKU de más de 64 caracteres o con
+carácter nulo producen 422. Un SKU escrito en minúsculas no coincide con el
+código generado en mayúsculas y devuelve 404. Las consultas no modifican datos.
+Para explorar variantes por talla, color o disponibilidad, utilizar GET /productos.
+
+## Desactivar una variante
+
+DELETE /variantes/{variante_id} devuelve 200 con activo=false. Realiza una baja
+lógica: conserva el registro, su identidad producto/talla/color/SKU, existencias
+y detalles de pedidos. El estado del modelo y el de otras variantes se conservan.
+Repetir DELETE devuelve el mismo resultado. Si no existe devuelve 404; un ID
+inválido produce 422. No se incluye reactivación ni edición de identidad.
+
+La variante deja de aparecer al filtrar disponible=true, pero sigue apareciendo
+en las consultas generales y por ID o SKU. Su código y combinación siguen
+reservados: crear otra variante igual produce 409. Desactivarla no devuelve ni
+consume stock. El precio histórico de una venta se conserva en detalles_pedido.
+
+En Swagger:
+
+1. Consultar un modelo y anotar ID y SKU de una variante de prueba.
+2. Ejecutar GET /variantes/{variante_id} y GET /variantes/sku/{sku}. Comparar:
+   ambas respuestas deben contener la misma variante.
+3. Ejecutar DELETE /variantes/{variante_id}. Esta acción persiste en la base
+   configurada, por lo que conviene usar una variante creada para practicar.
+4. Repetir las consultas: activo será false y el stock seguirá igual.
+5. Repetir DELETE: debe devolver 200 con la misma información.
+
+La baja bloquea la fila de la variante durante su transacción y confirma antes
+de emitir el evento Variante desactivada. El evento no contiene datos de entrada
+y solo se emite cuando cambia el estado. Las pruebas verifican consultas, errores,
+baja repetida, disponibilidad y conservación de ventas, identidad y existencias.
