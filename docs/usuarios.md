@@ -11,14 +11,13 @@ las fichas comerciales y sus pedidos. Un cliente puede existir sin cuenta.
 | operador | cliente_id debe ser NULL. | Operaciones de la tienda. |
 | cliente | cliente_id obligatorio y único. | Acceso del comprador a sus propios pedidos. |
 
-Esta etapa prepara la estructura y la creación local de administradores. El login
-JWT y el registro se implementarán en #33; la autorización de operaciones, en #34.
-Crear una cuenta ahora no protege todavía los endpoints ni permite iniciar sesión.
-La API sigue ofreciendo las operaciones comerciales existentes.
+La estructura y el comando local preparan las cuentas. El registro de clientes,
+el login JWT y la consulta /auth/me ya están implementados: consultar
+[autenticación](autenticacion.md). Solo /auth/me exige token actualmente. La
+autorización por rol y propiedad en las operaciones comerciales corresponde a #34.
 
-El registro de un cliente deberá crear la cuenta y la ficha juntas en una
-transacción, o verificar mediante un flujo autorizado la propiedad de una ficha
-anterior. Enviar un cliente_id no prueba que esa ficha pertenezca a quien se registra.
+El registro crea la cuenta y la ficha juntas en una transacción. Vincular una
+ficha anterior requerirá otro flujo autorizado que compruebe su propiedad. Enviar un cliente_id no prueba que esa ficha pertenezca a quien se registra.
 No se crean cuentas automáticamente para los clientes ya guardados.
 
 ## Campos y restricciones

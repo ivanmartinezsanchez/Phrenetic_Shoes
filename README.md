@@ -60,8 +60,8 @@ sin repetir el archivo. Arrancar FastAPI no crea tablas ni carga ejemplos.
 
 El esquema completo tiene seis tablas. La ampliación no crea cuentas ni modifica
 los datos comerciales. Para crear el primer administrador después de aplicar 004,
-seguir [la guía de usuarios](docs/usuarios.md). El login JWT y los permisos de la API
-se implementarán en las tareas #33 y #34.
+seguir [la guía de usuarios](docs/usuarios.md). El registro, el login JWT y /auth/me están implementados. Los permisos de las
+operaciones comerciales se aplicarán en #34: por ahora solo /auth/me requiere token.
 
 Comprobar la conexión desde la raíz con el entorno ya preparado:
 
@@ -70,6 +70,18 @@ python -c "from sqlalchemy import text; from app.db.session import get_engine; c
 ```
 
 Debe mostrar phrenetic_dev. /health por sí solo no comprueba PostgreSQL.
+
+## Configurar autenticación JWT
+
+Completar JWT_SECRET_KEY con una clave aleatoria local y JWT_ACCESS_TOKEN_MINUTES
+(30 por defecto). El marcador de .env.example no es válido. Seguir
+[la guía de autenticación](docs/autenticacion.md) para generar la clave sin mostrarla
+ni sustituir una existente. La clave no se comparte en Git. JWTSettings es
+independiente de la conexión PostgreSQL.
+
+En Swagger, Authorize permite iniciar sesión usando el correo como username.
+GET /auth/me comprueba el token. El registro POST /auth/registro crea cuenta y
+ficha de cliente juntas; el login POST /auth/token utiliza formulario, no JSON.
 
 ## Arrancar la API
 
@@ -94,6 +106,8 @@ Desde la raíz del proyecto:
 La preparación crea phrenetic_test con su esquema. La suite comprueba API, configuración, conexión y aislamiento de sesiones. Consulta [la guía de pruebas](docs/pruebas.md).
 
 ## Documentación
+
+- [Registro, login JWT y Authorize en Swagger](docs/autenticacion.md).
 
 - [Usuarios, actualización del esquema y primer administrador](docs/usuarios.md).
 

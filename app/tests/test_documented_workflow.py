@@ -3,7 +3,7 @@
 from copy import deepcopy
 
 
-def test_swagger_examples_cover_the_documented_workflow(client):
+def test_swagger_examples_cover_the_documented_workflow(client, auth_runtime):
     specification = client.get("/openapi.json").json()
     schemas = specification["components"]["schemas"]
     covered = set()
@@ -19,6 +19,18 @@ def test_swagger_examples_cover_the_documented_workflow(client):
         return deepcopy(schemas[name]["examples"][0])
 
     assert request("get", "/health").json() == {"status": "ok"}
+    account = request("post", "/auth/registro", 201, body=example("RegistroCreate")).json()
+    assert account["rol"] == "cliente" and account["cliente_id"] is not None
+    covered.add(("post", "/auth/token"))
+    credentials = example("RegistroCreate")
+    login = client.post("/auth/token", data={"username": credentials["email"], "password": credentials["password"]})
+    assert login.status_code == 200
+    assert login.json()["token_type"] == "bearer"
+    covered.add(("get", "/auth/me"))
+    mine = client.get("/auth/me", headers={"Authorization": "Bearer " + login.json()["access_token"]})
+    assert mine.status_code == 200 and mine.json()["id"] == account["id"]
+
+
     customer_body = example("ClienteCreate")
     customer = request("post", "/clientes", 201, body=customer_body).json()
     request("get", "/clientes")

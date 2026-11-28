@@ -32,5 +32,6 @@ Para ampliar a otros modelos habrá que acordar códigos de SKU y actualizar la 
 
 Las cuentas tienen roles admin, operador y cliente. Una cuenta cliente requiere
 ficha comercial única; el personal no la tiene. La estructura y el comando local
-de administrador preparan la autenticación. JWT y registro corresponden a #33 y
-la aplicación de permisos a #34. Ver [usuarios](usuarios.md).
+de administrador se complementan con registro, login JWT y /auth/me. La aplicación
+de permisos comerciales corresponde a #34. Ver [usuarios](usuarios.md) y
+[autenticación](autenticacion.md).
