@@ -308,7 +308,7 @@ def test_list_orders_loads_related_records_in_batches(client, db_session, stored
 
 def test_order_reads_documented(client):
     paths = client.get("/openapi.json").json()["paths"]
-    assert {p["name"] for p in paths["/pedidos"]["get"]["parameters"]} == {"limit", "offset"}
+    assert {p["name"] for p in paths["/pedidos"]["get"]["parameters"]} == {"limit", "offset", "cliente_id", "estado", "desde", "hasta"}
     assert {"200", "404", "422"}.issubset(paths["/pedidos/{pedido_id}"]["get"]["responses"])
 
 
@@ -511,3 +511,108 @@ def test_cancel_documented(client):
     operation = client.get("/openapi.json").json()["paths"]["/pedidos/{pedido_id}/cancelar"]["post"]
     assert {"200", "404", "409", "422"}.issubset(operation["responses"])
     assert "requestBody" not in operation
+
+
+@pytest.fixture
+def filter_orders(client, db_session, stored_orders, order_catalog):
+    from datetime import datetime, timezone
+
+    customer = Cliente(nombre="Otro cliente", email="otro.filtros@example.com")
+    db_session.add(customer)
+    db_session.commit()
+    created = client.post("/pedidos", json={"cliente_id": customer.id, "lineas": [{"variante_id": order_catalog["variants"][0], "cantidad": 1}]})
+    assert created.status_code == 201
+    orders = stored_orders + [created.json()]
+    for original, day, state in zip(orders, [1, 2, 3, 2], ["pendiente", "completado", "cancelado", "pendiente"]):
+        order = db_session.get(Pedido, original["id"])
+        order.fecha_creacion = datetime(2026, 11, day, 10, tzinfo=timezone.utc)
+        order.estado = state
+    db_session.commit()
+    db_session.expunge_all()
+    return {"orders": orders, "first_customer": order_catalog["customer"], "second_customer": customer.id}
+
+
+@pytest.mark.parametrize("state, expected", [("pendiente", [3, 0]), ("completado", [1]), ("cancelado", [2])])
+def test_filter_orders_by_state(client, filter_orders, state, expected):
+    response = client.get("/pedidos", params={"estado": state})
+    assert response.status_code == 200
+    assert response.json()["total"] == len(expected)
+    assert [item["id"] for item in response.json()["items"]] == [filter_orders["orders"][i]["id"] for i in expected]
+
+
+@pytest.mark.parametrize("customer_key, expected", [("first_customer", [2, 1, 0]), ("second_customer", [3])])
+def test_filter_orders_by_customer(client, filter_orders, customer_key, expected):
+    response = client.get("/pedidos", params={"cliente_id": filter_orders[customer_key]})
+    assert response.status_code == 200
+    assert response.json()["total"] == len(expected)
+    assert [item["id"] for item in response.json()["items"]] == [filter_orders["orders"][i]["id"] for i in expected]
+
+
+@pytest.mark.parametrize("params, expected", [
+    ({"desde": "2026-11-02T10:00:00Z"}, [2, 3, 1]),
+    ({"hasta": "2026-11-02T10:00:00Z"}, [3, 1, 0]),
+    ({"desde": "2026-11-02T10:00:00Z", "hasta": "2026-11-02T10:00:00Z"}, [3, 1]),
+    ({"desde": "2026-11-02T12:00:00+02:00", "hasta": "2026-11-02T05:00:00-05:00"}, [3, 1]),
+    ({"desde": "2026-11-02T10:00:00.000001Z", "hasta": "2026-11-03T09:59:59.999999Z"}, []),
+])
+def test_order_date_range_boundaries_and_timezones(client, filter_orders, params, expected):
+    response = client.get("/pedidos", params=params)
+    assert response.status_code == 200
+    assert response.json()["total"] == len(expected)
+    assert [item["id"] for item in response.json()["items"]] == [filter_orders["orders"][i]["id"] for i in expected]
+
+
+def test_all_order_filters_combine_before_pagination(client, filter_orders):
+    params = {"cliente_id": filter_orders["first_customer"], "estado": "pendiente", "desde": "2026-11-01T00:00:00Z", "hasta": "2026-11-02T23:59:59Z", "limit": 1}
+    response = client.get("/pedidos", params=params)
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()["items"]] == [filter_orders["orders"][0]["id"]]
+    assert response.json()["total"] == 1
+    params["offset"] = 1
+    assert client.get("/pedidos", params=params).json() == {"items": [], "total": 1, "limit": 1, "offset": 1}
+
+
+def test_filtered_order_pages_stable_with_matching_total(client, filter_orders):
+    first = client.get("/pedidos", params={"estado": "pendiente", "limit": 1}).json()
+    second = client.get("/pedidos", params={"estado": "pendiente", "limit": 1, "offset": 1}).json()
+    assert first["total"] == second["total"] == 2
+    assert [first["items"][0]["id"], second["items"][0]["id"]] == [filter_orders["orders"][i]["id"] for i in [3, 0]]
+
+
+@pytest.mark.parametrize("params", [
+    {"cliente_id": 9223372036854775807},
+    {"estado": "completado", "desde": "2099-01-01T00:00:00Z"},
+])
+def test_no_matching_orders_returns_empty_page(client, filter_orders, params):
+    response = client.get("/pedidos", params=params)
+    assert response.status_code == 200
+    assert response.json() == {"items": [], "total": 0, "limit": 20, "offset": 0}
+
+
+@pytest.mark.parametrize("params", [
+    {"cliente_id": 0}, {"cliente_id": -1}, {"cliente_id": "abc"},
+    {"cliente_id": 9223372036854775808}, {"estado": "otro"}, {"estado": "Pendiente"},
+    {"desde": "ayer"}, {"hasta": "2026-02-30T00:00:00Z"},
+    {"desde": "2026-11-01T00:00:00"}, {"hasta": "2026-11-01"},
+    {"desde": "2026-11-02T00:00:00Z", "hasta": "2026-11-01T00:00:00Z"},
+    {"desde": "2026-11-02T10:00:00-05:00", "hasta": "2026-11-02T12:00:00+02:00"},
+])
+def test_invalid_order_filters_return_422(client, params):
+    response = client.get("/pedidos", params=params)
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], list)
+
+
+def test_filtered_reads_preserve_data_and_allow_inactive_customer(client, db_session, filter_orders):
+    customer = db_session.get(Cliente, filter_orders["first_customer"])
+    customer.activo = False
+    db_session.commit()
+    db_session.expunge_all()
+    before = client.get("/pedidos").json()
+    params = {"cliente_id": filter_orders["first_customer"], "estado": "cancelado"}
+    response = client.get("/pedidos", params=params)
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["cliente"]["activo"] is False
+    db_session.expunge_all()
+    assert client.get("/pedidos").json() == before

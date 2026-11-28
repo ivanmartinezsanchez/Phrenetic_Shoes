@@ -119,7 +119,7 @@ GET /pedidos devuelve items, total, limit y offset. limit vale 20 por defecto y
 admite de 1 a 100; offset vale 0 y admite enteros entre 0 y 9223372036854775807.
 total cuenta pedidos antes de paginar. Sin pedidos se devuelve 200 con items=[]
 y total=0. Si la página excede los resultados, items=[] conserva el total existente.
-Los filtros por cliente, estado y fechas se incorporarán en la tarea #25.
+Los filtros por cliente, estado y fechas se explican al final de esta guía.
 
 Los pedidos aparecen del más reciente al más antiguo, por fecha_creacion e ID
 descendentes. El ID resuelve empates de fecha. Los detalles se ordenan por ID de
@@ -245,3 +245,52 @@ la base configurada. Un pedido cancelado no se puede completar ni reabrir.
 La implementación está en app/api/pedidos.py y app/services/pedidos.py. Los tests
 están en app/tests/test_pedidos.py y app/tests/test_order_concurrency.py. El evento
 Pedido cancelado se registra tras confirmar, sin datos de entrada y una sola vez.
+
+## Filtrar el listado de pedidos
+
+GET /pedidos admite cuatro filtros opcionales, combinables con limit y offset:
+
+| Parámetro | Uso |
+|---|---|
+| cliente_id | ID entero positivo del cliente, hasta 9223372036854775807. |
+| estado | pendiente, completado o cancelado, en minúsculas. |
+| desde | Fecha y hora con zona horaria; incluye pedidos en ese instante o posteriores. |
+| hasta | Fecha y hora con zona horaria; incluye pedidos en ese instante o anteriores. |
+
+Los filtros se combinan mediante AND: el pedido debe cumplirlos todos. Si se
+omite un extremo de fecha, ese lado no se limita. Si ambos extremos son iguales,
+se buscan pedidos en ese instante. Un rango invertido devuelve 422.
+
+Utilizar fechas ISO 8601 con zona, como 2026-11-28T00:00:00+01:00 o
+2026-11-27T23:00:00Z. Son el mismo instante. Las comparaciones respetan las zonas
+horarias; no se asume la del ordenador. Una fecha sin hora y zona o una hora sin
+zona se rechaza con 422. Para incluir un día completo, indicar ambos extremos,
+por ejemplo desde=2026-11-28T00:00:00+01:00 y
+hasta=2026-11-28T23:59:59.999999+01:00.
+
+Un cliente inexistente no produce 404 en el listado: no hay coincidencias y se
+devuelve 200 con items=[] y total=0. Se pueden consultar pedidos de clientes
+inactivos. Un estado desconocido, ID inválido, fecha imposible o rango invertido
+produce 422 con el formato habitual de errores de validación.
+
+total cuenta solo los pedidos coincidentes antes de paginar. Se mantiene el orden
+por fecha e ID descendentes. Si se omiten todos los filtros, se conserva el listado
+general. Los filtros no cambian importes, pedidos ni existencias.
+
+Para probar en Swagger:
+
+1. Abrir GET /pedidos y pulsar Try it out.
+2. Indicar estado=cancelado y ejecutar: solo aparecerán pedidos cancelados.
+3. Añadir cliente_id para limitar a ese cliente.
+4. Añadir desde y hasta, con zona horaria, para limitar por fecha de creación.
+5. Usar limit=1 y offset=0; después offset=1 para recorrer páginas. El total
+   sigue contando todas las coincidencias, incluso cuando una página está vacía.
+
+Swagger codifica los parámetros. Al construir una URL manualmente, codificar el
+signo + de una zona como %2B o utilizar Z para UTC; un + sin codificar puede
+interpretarse como un espacio.
+
+Los parámetros y el rango se validan en app/api/pedidos.py. El servicio de
+app/services/pedidos.py aplica los mismos filtros al recuento y a la consulta
+paginada. app/tests/test_pedidos.py verifica combinaciones, extremos inclusivos,
+zonas equivalentes, rangos inválidos, páginas, ausencia de coincidencias e inactivos.
