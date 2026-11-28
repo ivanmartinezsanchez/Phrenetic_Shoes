@@ -1,4 +1,4 @@
-# Registrar modelos de calzado
+# Modelos de calzado y consulta del catálogo
 
 ## Datos del modelo
 
@@ -86,3 +86,51 @@ python -m pytest app/tests -q
 app/tests/test_productos.py cubre precio mínimo y máximo, representación decimal,
 campos opcionales, longitudes, datos inválidos, nombres adicionales y documentación.
 Las pruebas se ejecutan en phrenetic_test y revierten sus registros.
+
+## Consultar el catálogo
+
+GET /productos devuelve items, total, limit y offset. Cada elemento contiene los
+datos del modelo y una lista variantes con id, producto_id, sku, talla, color,
+stock y activo. El precio aparece en el modelo y es común a sus variantes.
+
+| Parámetro | Significado |
+|---|---|
+| limit | Modelos por página: de 1 a 100; por defecto 20. |
+| offset | Modelos que se saltan: desde 0; por defecto 0. |
+| modelo | Fragmento del nombre, sin distinguir mayúsculas. Los caracteres %, _ y / son literales. |
+| talla | 36, 37, 38, 39 o 40. |
+| color | verde, amarillo o rojo. |
+| disponible | true: variante activa con stock positivo y modelo activo; false: variantes que no cumplen esa condición. |
+| activo | Estado del modelo: true o false. Si se omite incluye ambos. |
+
+Sin filtros de variantes aparecen también los modelos sin variantes. Si se indica
+talla, color o disponible, el modelo necesita una variante que cumpla todos los
+filtros a la vez. La respuesta incluye únicamente las variantes coincidentes.
+Un modelo puede aparecer tanto en disponible=true como en disponible=false si
+tiene variantes en ambos estados. Un modelo sin variantes queda fuera de ambos.
+
+El orden es por ID ascendente, tanto en modelos como en variantes. total cuenta
+modelos coincidentes antes de paginar, aunque la página esté vacía. Una variante
+adicional no consume otro puesto en la página. Los parámetros inválidos dan 422.
+
+En Swagger, abrir GET /productos, pulsar Try it out y probar:
+
+1. Sin filtros: consultar el catálogo completo por páginas.
+2. modelo=Varela, talla=36, color=verde, disponible=true: buscar esa combinación.
+3. limit=2 y offset=0; después offset=2: recorrer páginas.
+4. disponible=false: revisar variantes sin disponibilidad.
+
+GET /productos/{producto_id} devuelve el modelo con todas sus variantes, incluidas
+las inactivas, o 404 si no existe. Un ID inválido produce 422. Consultar estos
+endpoints no modifica los datos.
+
+## Implementación de las consultas
+
+app/schemas/variante.py describe las variantes devueltas; los modelos de respuesta
+de catálogo y página están en app/schemas/producto.py. El servicio filtra antes de
+paginar y carga las variantes en conjunto para evitar una consulta por modelo.
+La relación Producto.variantes fija el orden de sus resultados.
+
+Las pruebas de catálogo cubren combinaciones de filtros, disponibilidad, modelos
+sin variantes, páginas, límites, errores, orden estable y carga eficiente. También
+comprueban que una consulta filtrada no contamina una consulta posterior completa.

@@ -36,5 +36,5 @@ class Producto(Base):
     activo: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
     variantes: Mapped[list[Variante]] = relationship(
-        back_populates="producto", passive_deletes="all"
+        back_populates="producto", passive_deletes="all", order_by="Variante.id"
     )

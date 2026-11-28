@@ -3,6 +3,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from app.schemas.variante import VarianteRead
+
 
 class ProductoCreate(BaseModel):
     model_config = ConfigDict(
@@ -56,3 +58,14 @@ class ProductoRead(BaseModel):
     descripcion: str | None
     precio: Decimal
     activo: bool
+
+
+class ProductoCatalogRead(ProductoRead):
+    variantes: list[VarianteRead]
+
+
+class ProductoPage(BaseModel):
+    items: list[ProductoCatalogRead]
+    total: int
+    limit: int
+    offset: int
