@@ -66,13 +66,13 @@ variante duplicada, cliente inexistente, precio cero y teléfono opcional.
 Revierte sus filas. Las secuencias de identidad pueden avanzar.
 Las comprobaciones se ejecutan sobre una base temporal aislada.
 
-## Pendiente para la implementación de la API
+## Reglas de pedidos y estado de implementación
 
 El esquema no garantiza por sí solo pedidos con al menos una línea, precios copiados desde el catálogo, líneas inmutables ni transiciones válidas de estado. La API debe comprobar cliente y catálogo activos y guardar pedido, detalles y descuento de existencias en una sola transacción, sin sobreventa concurrente.
 
 Completar no descuenta otra vez. Cancelar solo pedidos pendientes y reponer stock una sola vez requiere una transacción y control de concurrencia. Los reintentos de creación también necesitan una decisión de idempotencia. Reposiciones y ajustes guardan stock actual, sin historial de movimientos.
 
-Estos recorridos se implementarán y probarán después. No hay todavía endpoints funcionales, tests de API ni conexión de la aplicación a PostgreSQL verificados.
+La API ya implementa y verifica conexión PostgreSQL, clientes, catálogo, variantes, stock y creación transaccional de pedidos. Completar y cancelar pedidos se desarrollan en las siguientes tareas. Consultar docs/pedidos.md para el contrato de creación y reintentos.
 
 ## Conectar la aplicación a PostgreSQL
 

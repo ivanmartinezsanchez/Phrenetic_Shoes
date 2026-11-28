@@ -4,7 +4,7 @@ Proyecto individual de **Iván Martínez Sánchez** para el Bootcamp de Intelige
 
 API de clientes, catálogo, variantes por talla y color, pedidos y existencias.
 El punto de partida incluye esquema SQL, ejemplos, pruebas de restricciones y diagrama.
-La aplicación responde en /health, permite gestionar clientes, registrar, actualizar y desactivar modelos, crear, consultar y desactivar variantes con SKU automático, gestionar reposiciones y ajustes de stock y consultar el catálogo con filtros y paginación. Swagger describe las operaciones disponibles.
+La aplicación responde en /health, permite gestionar clientes, registrar, actualizar y desactivar modelos, crear, consultar y desactivar variantes con SKU automático, gestionar reposiciones y ajustes de stock, crear pedidos y consultar el catálogo con filtros y paginación. Swagger describe las operaciones disponibles.
 
 ## Catálogo
 
@@ -52,6 +52,8 @@ Desde la raíz del proyecto:
 La preparación crea phrenetic_test con su esquema. La suite comprueba API, configuración, conexión y aislamiento de sesiones. Consulta [la guía de pruebas](docs/pruebas.md).
 
 ## Documentación
+
+- [Crear pedidos con descuento seguro de stock](docs/pedidos.md).
 
 - [Gestionar variantes con SKU automático](docs/variantes.md).
 

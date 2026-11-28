@@ -1,0 +1,63 @@
+import logging
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.modelos import Cliente, DetallePedido, Pedido, Producto, Variante
+from app.schemas.pedido import PedidoCreate
+from app.utils.exceptions import ResourceConflictError, ResourceNotFoundError
+
+logger = logging.getLogger("phrenetic")
+
+
+def create_order(session: Session, data: PedidoCreate) -> Pedido:
+    quantities: dict[int, int] = {}
+    for line in data.lineas:
+        quantities[line.variante_id] = quantities.get(line.variante_id, 0) + line.cantidad
+        if quantities[line.variante_id] > 2147483647:
+            raise ResourceConflictError("La cantidad agrupada supera el máximo permitido")
+
+    customer = session.scalar(
+        select(Cliente).where(Cliente.id == data.cliente_id).with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if customer is None:
+        raise ResourceNotFoundError("El cliente no existe")
+    if not customer.activo:
+        raise ResourceConflictError("El cliente está desactivado")
+
+    # La identidad variante/producto es inmutable en PostgreSQL. Primero se
+    # bloquean los modelos por ID y luego las variantes, siempre en ese orden.
+    product_ids = set(session.scalars(
+        select(Variante.producto_id).where(Variante.id.in_(quantities))
+    ))
+    products = {product.id: product for product in session.scalars(
+        select(Producto).where(Producto.id.in_(product_ids)).order_by(Producto.id)
+        .with_for_update().execution_options(populate_existing=True)
+    )}
+    variants = list(session.scalars(
+        select(Variante).where(Variante.id.in_(quantities)).order_by(Variante.id)
+        .with_for_update().execution_options(populate_existing=True)
+    ))
+    if len(variants) != len(quantities):
+        raise ResourceNotFoundError("Una de las variantes no existe")
+    for variant in variants:
+        if not variant.activo or not products[variant.producto_id].activo:
+            raise ResourceConflictError("El pedido contiene catálogo desactivado")
+        if variant.stock < quantities[variant.id]:
+            raise ResourceConflictError("Stock insuficiente para completar el pedido")
+
+    order = Pedido(cliente_id=customer.id)
+    order.detalles = []
+    for variant in variants:
+        quantity = quantities[variant.id]
+        order.detalles.append(DetallePedido(
+            variante_id=variant.id,
+            cantidad=quantity,
+            precio_unitario=products[variant.producto_id].precio,
+        ))
+        variant.stock -= quantity
+    session.add(order)
+    session.commit()
+    logger.info("Pedido registrado")
+    return order
