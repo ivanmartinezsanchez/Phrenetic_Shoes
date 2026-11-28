@@ -106,3 +106,31 @@ class CacheSettings(BaseSettings):
         if target(self.CACHE_REDIS_URL) == target(self.TEST_CACHE_REDIS_URL):
             raise ValueError("Desarrollo y pruebas deben usar destinos Redis distintos")
         return self
+
+
+class EventSettings(BaseSettings):
+    WS_ENABLED: bool = False
+    WS_ALLOWED_ORIGINS: tuple[str, ...] = ("http://127.0.0.1:8011", "http://localhost:8011")
+    WS_AUTH_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=10, allow_inf_nan=False)
+    WS_RECHECK_SECONDS: float = Field(default=5, gt=0, le=60, allow_inf_nan=False)
+    WS_SEND_TIMEOUT_SECONDS: float = Field(default=1, gt=0, le=5, allow_inf_nan=False)
+    WS_MAX_CONNECTIONS: int = Field(default=64, ge=1, le=128)
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True,
+    )
+
+    @field_validator("WS_ALLOWED_ORIGINS")
+    @classmethod
+    def validate_origins(cls, origins):
+        if not origins or len(origins) > 20:
+            raise ValueError("Configurar entre 1 y 20 orígenes concretos")
+        for origin in origins:
+            url = urlsplit(origin)
+            if (url.scheme not in {"http", "https"} or not url.hostname
+                    or url.path or url.query or url.fragment or url.username or url.password
+                    or any(char.isspace() for char in origin) or "*" in origin):
+                raise ValueError("Usar orígenes http/https exactos, sin comodines ni rutas")
+            if url.port is not None and not 1 <= url.port <= 65535:
+                raise ValueError("Puerto de origen inválido")
+        return origins

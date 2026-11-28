@@ -127,7 +127,7 @@ servidor de tests. Verifican primero el destino phrenetic_test y eliminan solo l
 base temporal de cada caso en finally. Las cuentas del comando se crean mediante
 una sesión de prueba sustituida, no mediante la conexión de desarrollo.
 
-La última suite local comprobada terminó con 945 pruebas superadas, incluyendo Redis real.
+La última suite local comprobada terminó con 996 pruebas superadas, incluyendo Redis real.
 Tras ejecutar las pruebas de permisos, phrenetic_test conserva las seis tablas
 sin registros. Las pruebas usan esa base exclusiva y no modifican desarrollo.
 El recorrido funcional de Swagger cubre las 26 operaciones publicadas, incluidas las tres de autenticación;
@@ -183,3 +183,23 @@ Los casos de fallos y reloj controlado usan dobles. Sin Redis real, se omite
 el caso específico de caducidad real. Ver [instrucciones y límites](cache.md).
 La configuración de GitHub Actions incluye un Redis temporal para ejecutar
 estos casos; su resultado remoto se verificará al publicar la pull request.
+
+
+## Avisos WebSocket
+
+La suite final de esta entrega ha terminado con 996 pruebas superadas usando
+PHRENETIC_TEST_REAL_REDIS=1 y pip check sin conflictos. test_websockets.py
+comprueba conexiones con los tres roles, orígenes, autenticación inicial y
+caducidad durante la conexión, cambio de rol, inactivación, pedidos ajenos,
+mensajes inválidos, límites, envíos lentos y limpieza de conexiones.
+También verifica difusión a dos conexiones y avisos tras compras, cancelación
+y finalización, así como ausencia de avisos tras rechazos o commit fallido.
+
+En modo Redis real, las suscripciones y publicaciones pasan por el Redis
+exclusivo del puerto 6380 y un canal UUID por prueba. Las sesiones ORM de
+autenticación son propias y los datos pertenecen a la transacción exterior de
+phrenetic_test. No se requiere activar WebSocket en el .env local para probar.
+
+test_websocket_client.py comprueba la entrada oculta, el rechazo de tuberías,
+los reintentos limitados, la recuperación por API y los registros sin tokens.
+Consultar [la guía de WebSocket](websockets.md) para activar y probar manualmente.

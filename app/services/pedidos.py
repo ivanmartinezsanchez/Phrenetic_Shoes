@@ -12,6 +12,7 @@ from app.schemas.pedido import PedidoCreate, PedidoPage
 from app.utils.exceptions import ResourceConflictError, ResourceNotFoundError
 
 from app.services.cache import invalidate_catalog
+from app.services.events import emit_events, catalog_event, stock_event, order_event
 
 logger = logging.getLogger("phrenetic")
 
@@ -66,6 +67,7 @@ def create_order(session: Session, data: PedidoCreate) -> Pedido:
     session.add(order)
     session.commit()
     invalidate_catalog()
+    emit_events([*[stock_event(variant) for variant in variants], catalog_event(), order_event(order, created=True)])
     logger.info("Pedido registrado")
     return order
 
@@ -113,6 +115,7 @@ def complete_order(session: Session, order_id: int) -> Pedido:
         raise ResourceConflictError("Solo se pueden completar pedidos pendientes")
     order.estado = "completado"
     session.commit()
+    emit_events([order_event(order)])
     logger.info("Pedido completado")
     return order
 
@@ -144,6 +147,7 @@ def cancel_order(session: Session, order_id: int) -> Pedido:
     order.estado = "cancelado"
     session.commit()
     invalidate_catalog()
+    emit_events([*[stock_event(variant) for variant in variants], catalog_event(), order_event(order)])
     logger.info("Pedido cancelado")
     return order
 

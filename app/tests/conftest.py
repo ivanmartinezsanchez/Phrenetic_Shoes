@@ -115,3 +115,12 @@ def isolated_catalog_cache(monkeypatch):
     monkeypatch.setenv("CACHE_ENABLED", "false")
     yield
     close_catalog_cache()
+
+
+@pytest.fixture(autouse=True)
+def isolated_event_publisher(monkeypatch):
+    from app.services.events import close_event_publisher
+    close_event_publisher()
+    monkeypatch.setenv("WS_ENABLED", "false")
+    yield
+    close_event_publisher()

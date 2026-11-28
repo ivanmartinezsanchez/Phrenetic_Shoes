@@ -6,6 +6,7 @@ from fastapi import FastAPI
 
 from app.api.routes import router as api_router
 from app.services.cache import close_catalog_cache
+from app.services.events import close_event_publisher
 
 from app.utils.exceptions import register_exception_handlers
 from app.utils.logger import configure_logging
@@ -20,6 +21,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         close_catalog_cache()
+        close_event_publisher()
         logger.info("Aplicación detenida")
 
 
