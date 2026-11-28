@@ -16,7 +16,9 @@ class VarianteRead(BaseModel):
 
 
 class VarianteCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [{"producto_id": 1, "talla": "38", "color": "rojo", "stock": 5}]}
+    )
 
     producto_id: Annotated[StrictInt, Field(gt=0, le=9223372036854775807)]
     talla: Literal["36", "37", "38", "39", "40"]
@@ -25,13 +27,17 @@ class VarianteCreate(BaseModel):
 
 
 class ReposicionCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [{"cantidad": 3}]}
+    )
 
     cantidad: Annotated[StrictInt, Field(gt=0, le=2147483647)]
 
 
 class AjusteStockCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [{"cantidad": -2}]}
+    )
 
     cantidad: Annotated[StrictInt, Field(ge=-2147483647, le=2147483647)]
 

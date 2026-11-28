@@ -90,6 +90,25 @@ La base de desarrollo conserva sus clientes, catálogo y existencias.
 - Generación de SKU, valores por defecto y relaciones ORM con PostgreSQL.
 - Sustitución de la sesión utilizada por TestClient.
 
-Cada historia de clientes, catálogo y pedidos añadirá sus pruebas.
-Las pruebas de concurrencia necesitarán conexiones independientes y una
-preparación propia del caso.
+La suite ya incluye clientes, catálogo, variantes, stock, pedidos y CSV.
+Las pruebas concurrentes usan conexiones independientes y datos confirmados en
+phrenetic_test; sus fixtures eliminan únicamente los IDs que crearon. El resto
+de los casos revierte su transacción exterior. No ejecutar suites simultáneas
+contra la misma base de tests: cada ejecución necesita su destino aislado.
+
+## Comprobar una instalación nueva
+
+Crear un entorno virtual nuevo en una copia separada, instalar requirements.txt,
+ejecutar python -m pip check y configurar las variables de conexión locales.
+Después ejecutar python -m app.db.prepare_tests y python -m pytest -q.
+La instalación no reutiliza el .venv de otra copia. Las credenciales no se clonan:
+se completan localmente. /health y /docs comprueban el arranque; GET /productos
+comprueba además el acceso a la base configurada.
+
+## Resultado y alcance
+
+Registrar el resultado de la ejecución utilizada para revisar la PR. El número
+de pruebas aumenta al añadir historias; lo necesario es que toda la suite pase.
+Los tests verifican las reglas en PostgreSQL, incluido SKU, transacciones,
+concurrencia, filtros e importes históricos. El recorrido manual completo está
+en [la referencia de API](api.md).

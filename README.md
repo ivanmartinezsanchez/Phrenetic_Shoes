@@ -17,6 +17,19 @@ La aplicación responde en /health, permite gestionar clientes, registrar, actua
 Los precios de ejemplo son 49,90 €, 69,90 € y 89,90 € respectivamente.
 La carga contiene dos clientes ficticios, tres modelos y seis variantes.
 
+## Instalación desde una copia nueva
+
+Requiere Git, Python 3.12.10 de 64 bits y PostgreSQL 18.6 iniciado. El repositorio
+es privado: la cuenta de GitHub utilizada debe tener acceso.
+
+```bash
+git clone https://github.com/ivanmartinezsanchez/Zapateria_Phrenetic.git
+cd Zapateria_Phrenetic
+```
+
+Si ya tienes una copia, no volver a clonarla en la misma carpeta: actualizarla
+mediante git pull --ff-only desde main con los cambios propios guardados.
+
 ## Preparar el entorno en Windows
 
 Python 3.12.10 de 64 bits y PostgreSQL 18.6.
@@ -27,18 +40,40 @@ Desde la raíz ejecutar, en orden:
     .venv/Scripts/python.exe -m pip check
 
 En VS Code seleccionar el intérprete .venv/Scripts/python.exe.
-La configuración de ejemplo está en .env.example. Copiarla a .env y completar valores locales.
+Copiar .env.example a .env en la raíz. En Git Bash:
+
+```bash
+cp .env.example .env
+source .venv/Scripts/activate
+```
+
+En PowerShell, la copia se hace con Copy-Item .env.example .env. Los comandos
+con .venv/Scripts/python.exe funcionan sin activar el entorno.
+Completar DB_HOST, DB_PORT, DB_NAME=phrenetic_dev, DB_USER y DB_PASSWORD en el
+archivo local. TEST_DATABASE_NAME debe ser phrenetic_test. No publicar la contraseña.
+
+Crear phrenetic_dev y ejecutar 001_esquema.sql y 002_datos_ejemplo.sql una sola vez
+en una base vacía, siguiendo [la guía PostgreSQL](database/README.md). Si ya existe
+con sus datos, conservarla. Arrancar FastAPI no crea tablas ni carga ejemplos.
+
+Comprobar la conexión desde la raíz con el entorno ya preparado:
+
+```bash
+python -c "from sqlalchemy import text; from app.db.session import get_engine; c=get_engine().connect(); print(c.scalar(text('SELECT current_database()'))); c.close()"
+```
+
+Debe mostrar phrenetic_dev. /health por sí solo no comprueba PostgreSQL.
 
 ## Arrancar la API
 
 Desde la raíz del proyecto, ejecutar:
 
-    .venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8010
+    .venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8011
 
-Mantener la terminal abierta y acceder a http://127.0.0.1:8010/docs.
+Mantener la terminal abierta y acceder a http://127.0.0.1:8011/docs.
 Desplegar GET /health, pulsar Try it out y Execute.
 El resultado esperado es HTTP 200 y {"status":"ok"}.
-La descripción OpenAPI se puede consultar en http://127.0.0.1:8010/openapi.json.
+La descripción OpenAPI se puede consultar en http://127.0.0.1:8011/openapi.json.
 Para detener el servidor, pulsar Ctrl+C en esa terminal.
 El endpoint /health comprueba la respuesta de la aplicación.
 
@@ -52,6 +87,8 @@ Desde la raíz del proyecto:
 La preparación crea phrenetic_test con su esquema. La suite comprueba API, configuración, conexión y aislamiento de sesiones. Consulta [la guía de pruebas](docs/pruebas.md).
 
 ## Documentación
+
+- [Referencia de todas las operaciones y recorrido de Swagger](docs/api.md).
 
 - [Gestionar, filtrar y exportar pedidos](docs/pedidos.md).
 
@@ -87,4 +124,4 @@ El enunciado procede de [Factoria F5 Madrid](https://github.com/Factoria-F5-madr
 
 ## Comprobaciones iniciales
 
-Esquema, ejemplos y ocho pruebas de restricciones comprobados en PostgreSQL 18.6 temporal. Recuentos 2/3/6/0/0 y SKU VAR, WAVE y MON verificados. La base local phrenetic_dev ya se creó y se verificó en PostgreSQL 18.6 con los mismos recuentos y las pruebas SQL completas. Para reproducirla en otra instalación, seguir database/README.md.
+Esquema, ejemplos y ocho pruebas de restricciones comprobados en PostgreSQL 18.6 temporal. Recuentos 2/3/6/0/0 y SKU VAR, WAVE y MON verificados. Los datos de una base en uso cambian al practicar con la API; esos recuentos describen solo la carga inicial. Para reproducirla en otra instalación, seguir database/README.md.

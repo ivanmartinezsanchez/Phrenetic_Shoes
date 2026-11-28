@@ -9,14 +9,18 @@ from app.schemas.variante import VarianteRead
 
 
 class LineaPedidoCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [{"variante_id": 1, "cantidad": 2}]}
+    )
 
     variante_id: Annotated[StrictInt, Field(gt=0, le=9223372036854775807)]
     cantidad: Annotated[StrictInt, Field(gt=0, le=2147483647)]
 
 
 class PedidoCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"examples": [{"cliente_id": 1, "lineas": [{"variante_id": 1, "cantidad": 2}]}]}
+    )
 
     cliente_id: Annotated[StrictInt, Field(gt=0, le=9223372036854775807)]
     lineas: Annotated[list[LineaPedidoCreate], Field(min_length=1, max_length=1000)]
