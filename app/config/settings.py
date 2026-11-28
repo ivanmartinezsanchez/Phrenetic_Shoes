@@ -1,4 +1,6 @@
-from pydantic import Field, SecretStr, field_validator
+from urllib.parse import urlsplit
+
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -53,3 +55,54 @@ class JWTSettings(BaseSettings):
                 raise ValueError("La duración JWT debe ser un número entero de minutos")
             return int(value)
         return value
+
+
+class CacheSettings(BaseSettings):
+    """Caché opcional, sin depender de PostgreSQL ni de la configuración JWT."""
+
+    CACHE_ENABLED: bool = False
+    CACHE_NAMESPACE: str = Field(default="phrenetic:dev", pattern=r"^[a-zA-Z0-9:_-]{1,80}$")
+    CACHE_REDIS_URL: SecretStr = SecretStr("redis://127.0.0.1:6379/0")
+    TEST_CACHE_REDIS_URL: SecretStr = SecretStr("redis://127.0.0.1:6380/0")
+    CACHE_TIMEOUT_SECONDS: float = Field(default=0.2, gt=0, le=2, allow_inf_nan=False)
+    CACHE_TTL_SECONDS: int = Field(default=30, ge=1, le=300)
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore",
+        hide_input_in_errors=True,
+    )
+
+    @field_validator("CACHE_REDIS_URL", "TEST_CACHE_REDIS_URL")
+    @classmethod
+    def validate_redis_url(cls, value: SecretStr) -> SecretStr:
+        raw = value.get_secret_value()
+        try:
+            url = urlsplit(raw)
+            valid = (
+                raw == raw.strip() and not any(char.isspace() or ord(char) < 32 for char in raw)
+                and url.scheme in {"redis", "rediss"} and bool(url.hostname)
+                and (url.port is None or 1 <= url.port <= 65535)
+                and not url.query and not url.fragment
+                and (url.path in {"", "/"} or (
+                    url.path.startswith("/") and url.path[1:].isascii()
+                    and url.path[1:].isdecimal() and 0 <= int(url.path[1:]) <= 15
+                ))
+            )
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ValueError("Se requiere URL redis/rediss válida, base 0–15 y sin parámetros adicionales")
+        return value
+
+    @model_validator(mode="after")
+    def separate_test_target(self):
+        def target(value: SecretStr):
+            url = urlsplit(value.get_secret_value())
+            host = url.hostname.lower()
+            if host in {"localhost", "127.0.0.1", "::1"}:
+                host = "loopback"
+            return host, url.port or 6379, int(url.path.strip("/") or "0")
+
+        if target(self.CACHE_REDIS_URL) == target(self.TEST_CACHE_REDIS_URL):
+            raise ValueError("Desarrollo y pruebas deben usar destinos Redis distintos")
+        return self

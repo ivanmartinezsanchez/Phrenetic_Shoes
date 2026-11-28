@@ -7,6 +7,8 @@ from app.modelos import Producto, Variante
 from app.schemas.variante import VarianteCreate
 from app.utils.exceptions import ResourceConflictError, ResourceNotFoundError
 
+from app.services.cache import invalidate_catalog
+
 logger = logging.getLogger("phrenetic")
 
 
@@ -26,6 +28,7 @@ def create_variant(session: Session, data: VarianteCreate) -> Variante:
     variant = Variante(**data.model_dump())
     session.add(variant)
     session.commit()
+    invalidate_catalog()
     logger.info("Variante registrada")
     return variant
 
@@ -60,6 +63,7 @@ def deactivate_variant(session: Session, variant_id: int) -> Variante:
     if variant.activo:
         variant.activo = False
         session.commit()
+        invalidate_catalog()
         logger.info("Variante desactivada")
     return variant
 
@@ -80,5 +84,6 @@ def change_variant_stock(session: Session, variant_id: int, quantity: int) -> Va
         raise ResourceConflictError("El stock resultante supera el máximo permitido")
     variant.stock = new_stock
     session.commit()
+    invalidate_catalog()
     logger.info("Stock de variante actualizado")
     return variant
