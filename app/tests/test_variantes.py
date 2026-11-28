@@ -306,3 +306,132 @@ def test_variant_reads_and_deactivation_documented(client):
     paths = client.get("/openapi.json").json()["paths"]
     for operation in [paths["/variantes/{variante_id}"]["get"], paths["/variantes/{variante_id}"]["delete"], paths["/variantes/sku/{sku}"]["get"]]:
         assert {"200", "404", "422"}.issubset(operation["responses"])
+
+
+@pytest.mark.parametrize("operation, quantity, expected", [
+    ("reposiciones", 3, 8), ("ajustes", 3, 8), ("ajustes", -2, 3), ("ajustes", -5, 0),
+])
+def test_stock_changes_are_deltas(client, db_session, stored_variant, operation, quantity, expected):
+    original = stored_variant
+    response = client.post(f"/variantes/{original['id']}/{operation}", json={"cantidad": quantity})
+    assert response.status_code == 200
+    assert response.json() == {**original, "stock": expected}
+    db_session.expunge_all()
+    assert db_session.get(Variante, original["id"]).stock == expected
+    assert client.get(f"/variantes/sku/{original['sku']}").json()["stock"] == expected
+
+
+@pytest.mark.parametrize("operation", ["reposiciones", "ajustes"])
+@pytest.mark.parametrize("quantity", [0, True, False, "2", 1.0, 1.5, None, 2147483648, -2147483648])
+def test_invalid_stock_input_preserves_record(client, stored_variant, operation, quantity):
+    original = stored_variant
+    response = client.post(f"/variantes/{original['id']}/{operation}", json={"cantidad": quantity})
+    assert response.status_code == 422
+    assert client.get(f"/variantes/{original['id']}").json() == original
+
+
+def test_negative_replenishment_is_invalid(client, stored_variant):
+    response = client.post(f"/variantes/{stored_variant['id']}/reposiciones", json={"cantidad": -1})
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("operation", ["reposiciones", "ajustes"])
+@pytest.mark.parametrize("payload", [{}, {"cantidad": 1, "stock": 99}, {"cantidad": 1, "activo": True}])
+def test_stock_requires_quantity_and_rejects_extra_fields(client, stored_variant, operation, payload):
+    assert client.post(f"/variantes/{stored_variant['id']}/{operation}", json=payload).status_code == 422
+
+
+@pytest.mark.parametrize("operation, quantity", [("ajustes", -6), ("ajustes", 2147483647), ("reposiciones", 2147483647)])
+def test_stock_out_of_range_conflict_rolls_back_and_recovers(client, stored_variant, operation, quantity):
+    original = stored_variant
+    response = client.post(f"/variantes/{original['id']}/{operation}", json={"cantidad": quantity})
+    assert response.status_code == 409
+    assert client.get(f"/variantes/{original['id']}").json() == original
+    recovered = client.post(f"/variantes/{original['id']}/ajustes", json={"cantidad": -1})
+    assert recovered.status_code == 200
+    assert recovered.json()["stock"] == 4
+
+
+def test_stock_upper_bound_and_zero(client, db_session, stored_variant):
+    variant = db_session.get(Variante, stored_variant["id"])
+    variant.stock = 0
+    db_session.commit()
+    url = f"/variantes/{variant.id}"
+    maximum = client.post(f"{url}/reposiciones", json={"cantidad": 2147483647})
+    assert maximum.status_code == 200
+    assert maximum.json()["stock"] == 2147483647
+    empty = client.post(f"{url}/ajustes", json={"cantidad": -2147483647})
+    assert empty.status_code == 200
+    assert empty.json()["stock"] == 0
+
+
+@pytest.mark.parametrize("operation", ["reposiciones", "ajustes"])
+def test_repeated_stock_request_applies_each_time(client, stored_variant, operation):
+    url = f"/variantes/{stored_variant['id']}/{operation}"
+    first = client.post(url, json={"cantidad": 2})
+    repeated = client.post(url, json={"cantidad": 2})
+    assert first.json()["stock"] == 7
+    assert repeated.json()["stock"] == 9
+
+
+@pytest.mark.parametrize("operation", ["reposiciones", "ajustes"])
+@pytest.mark.parametrize("variant_id, expected", [("9223372036854775807", 404), ("abc", 422), ("0", 422), ("-1", 422), ("9223372036854775808", 422)])
+def test_stock_missing_or_invalid_id(client, operation, variant_id, expected):
+    assert client.post(f"/variantes/{variant_id}/{operation}", json={"cantidad": 1}).status_code == expected
+
+
+def test_stock_can_correct_inactive_variant_and_model_without_reactivation(client, stored_variant):
+    original = stored_variant
+    assert client.delete(f"/variantes/{original['id']}").status_code == 200
+    assert client.delete(f"/productos/{original['producto_id']}").status_code == 200
+    response = client.post(f"/variantes/{original['id']}/reposiciones", json={"cantidad": 2})
+    assert response.status_code == 200
+    assert response.json() == {**original, "stock": 7, "activo": False}
+    assert client.get(f"/productos/{original['producto_id']}").json()["activo"] is False
+
+
+def test_stock_operations_preserve_sales_and_identity(client, db_session, stored_variant):
+    from app.modelos import Cliente, Pedido, DetallePedido
+
+    original = stored_variant
+    customer = Cliente(nombre="Inventario", email="inventario@example.com")
+    order = Pedido(cliente=customer, estado="completado")
+    detail = DetallePedido(pedido=order, variante_id=original["id"], cantidad=2, precio_unitario=Decimal("39.90"))
+    other = Variante(producto_id=original["producto_id"], talla="39", color="verde", stock=7)
+    db_session.add_all([detail, other])
+    db_session.commit()
+    detail_id, order_id, other_id = detail.id, order.id, other.id
+    assert client.post(f"/variantes/{original['id']}/reposiciones", json={"cantidad": 3}).status_code == 200
+    assert client.post(f"/variantes/{original['id']}/ajustes", json={"cantidad": -2}).status_code == 200
+    db_session.expunge_all()
+    assert client.get(f"/variantes/{original['id']}").json() == {**original, "stock": 6}
+    saved = db_session.get(DetallePedido, detail_id)
+    assert (saved.variante_id, saved.pedido_id, saved.cantidad, saved.precio_unitario) == (original["id"], order_id, 2, Decimal("39.90"))
+    assert db_session.get(Pedido, order_id).estado == "completado"
+    assert db_session.get(Variante, other_id).stock == 7
+
+
+def test_stock_updates_catalog_availability(client, stored_variant):
+    url = f"/variantes/{stored_variant['id']}"
+    params = {"modelo": "Varela", "disponible": True}
+    assert client.post(f"{url}/ajustes", json={"cantidad": -5}).status_code == 200
+    assert client.get("/productos", params=params).json()["total"] == 0
+    assert client.post(f"{url}/reposiciones", json={"cantidad": 1}).status_code == 200
+    assert client.get("/productos", params=params).json()["total"] == 1
+
+
+def test_stock_logs_only_after_success(client, stored_variant, monkeypatch):
+    logger = Mock()
+    monkeypatch.setattr(variant_service, "logger", logger)
+    url = f"/variantes/{stored_variant['id']}/ajustes"
+    assert client.post(url, json={"cantidad": -6}).status_code == 409
+    logger.info.assert_not_called()
+    assert client.post(url, json={"cantidad": 1}).status_code == 200
+    logger.info.assert_called_once_with("Stock de variante actualizado")
+
+
+def test_stock_endpoints_documented(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    for operation in ["reposiciones", "ajustes"]:
+        responses = paths[f"/variantes/{{variante_id}}/{operation}"]["post"]["responses"]
+        assert {"200", "404", "409", "422"}.issubset(responses)

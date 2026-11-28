@@ -134,3 +134,67 @@ La baja bloquea la fila de la variante durante su transacción y confirma antes
 de emitir el evento Variante desactivada. El evento no contiene datos de entrada
 y solo se emite cuando cambia el estado. Las pruebas verifican consultas, errores,
 baja repetida, disponibilidad y conservación de ventas, identidad y existencias.
+
+## Reposiciones y ajustes de stock
+
+Estas operaciones trabajan con la cantidad actual y devuelven 200 con la variante
+actualizada. El cuerpo tiene un único campo obligatorio: cantidad, un entero JSON.
+No admite cadenas numéricas, decimales, booleanos ni campos adicionales.
+
+| Operación | Cuerpo de ejemplo | Resultado si había 5 unidades |
+|---|---|---|
+| POST /variantes/{variante_id}/reposiciones | {"cantidad": 3} | 8 unidades. |
+| POST /variantes/{variante_id}/ajustes | {"cantidad": -2} | 3 unidades. |
+| POST /variantes/{variante_id}/ajustes | {"cantidad": 2} | 7 unidades. |
+
+Una reposición exige una cantidad positiva hasta 2147483647. Un ajuste admite
+cantidades entre -2147483647 y 2147483647, excluyendo cero. El ajuste expresa una
+variación: no sustituye las existencias por un total contado. Por ejemplo, si hay
+5 unidades y se cuentan 3, corresponde un ajuste de -2.
+
+El stock resultante debe estar entre 0 y 2147483647. Si una cantidad válida deja
+el resultado fuera de ese rango, se devuelve 409 y se conserva el stock anterior.
+Las entradas inválidas devuelven 422; una variante inexistente, 404.
+
+Se pueden corregir existencias de variantes o modelos inactivos. La operación
+conserva sus estados, identidad, SKU, precio del modelo y ventas anteriores. La
+disponibilidad del catálogo se recalcula a partir del stock y los estados actuales.
+Se mantiene solo el stock actual, sin tabla de historial de movimientos.
+
+### Concurrencia y reintentos
+
+El servicio utiliza SELECT FOR UPDATE sobre la variante antes de leer el stock.
+Cada cambio espera a que termine el anterior y calcula sobre el valor confirmado.
+Por ejemplo, desde 5 unidades, dos reposiciones simultáneas de 3 y 4 terminan en 12.
+Dos ajustes simultáneos de -4 producen un éxito, un conflicto y un stock final de 1.
+La transacción confirma la operación completa o revierte ante error.
+
+Cada petición válida aplica de nuevo su cantidad: estas operaciones no son
+idempotentes. Pulsar Execute dos veces para una reposición de 3 suma 6 en total.
+Si se pierde la respuesta, comprobar el resultado antes de repetir manualmente;
+esta versión no dispone de claves de idempotencia.
+
+### Probar en Swagger
+
+1. Consultar una variante de prueba mediante GET /variantes/{variante_id} y anotar
+   sus existencias. Estas operaciones modifican la base configurada de forma persistente.
+2. Abrir POST /variantes/{variante_id}/reposiciones, indicar su ID y enviar
+   {"cantidad": 3}. Comprobar que el stock aumenta en tres.
+3. Abrir POST /variantes/{variante_id}/ajustes y enviar {"cantidad": -2}.
+   Comprobar que resta dos respecto al resultado del paso anterior.
+4. Consultar de nuevo por ID o SKU para verificar el valor guardado.
+5. Probar un ajuste que reste más unidades de las existentes: debe devolver 409
+   y mantener el valor previo. Enviar cantidad=0 devuelve 422.
+
+### Archivos y comprobaciones
+
+- app/schemas/variante.py: ReposicionCreate y AjusteStockCreate validan las cantidades.
+- app/api/variantes.py: publica ambas rutas en Swagger.
+- app/services/variantes.py: bloquea la fila, calcula, comprueba límites y confirma.
+- app/tests/test_variantes.py: validaciones, límites, errores, bajas y ventas conservadas.
+- app/tests/test_stock_concurrency.py: peticiones HTTP con sesiones independientes.
+
+La prueba concurrente necesita datos confirmados para que ambas conexiones puedan
+verlos. Por eso crea registros temporales en phrenetic_test, verifica el destino
+antes de escribir y elimina únicamente sus propios IDs al finalizar. El resto de
+pruebas mantiene el aislamiento mediante rollback. No se limpia phrenetic_dev.
