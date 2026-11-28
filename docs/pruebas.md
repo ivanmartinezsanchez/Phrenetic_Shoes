@@ -112,3 +112,21 @@ de pruebas aumenta al añadir historias; lo necesario es que toda la suite pase.
 Los tests verifican las reglas en PostgreSQL, incluido SKU, transacciones,
 concurrencia, filtros e importes históricos. El recorrido manual completo está
 en [la referencia de API](api.md).
+
+## Verificación de instalación realizada
+
+Se verificó una copia separada del repositorio con un entorno virtual nuevo de
+Python 3.12.10. La copia no incluía .venv ni .env del proyecto original.
+La instalación de requirements.txt terminó correctamente y pip check devolvió
+No broken requirements found.
+
+Se proporcionaron las variables locales solo al proceso de verificación, sin
+guardar ni mostrar contraseñas en la copia. Con el servidor PostgreSQL local ya
+disponible se ejecutó prepare_tests sobre phrenetic_test y pasaron 564 pruebas.
+También respondieron /health, /docs, /openapi.json y GET /productos.
+
+El recorrido test_documented_workflow.py usa los ejemplos de OpenAPI, sustituye
+los IDs por los generados y comprueba las 23 operaciones publicadas. Sus datos
+se revierten mediante la fixture de tests. La comprobación de copia limpia usa
+las bases locales ya disponibles: no implica reinstalar el servidor PostgreSQL
+ni reinicializar phrenetic_dev. Para crear una base nueva, seguir database/README.md.
