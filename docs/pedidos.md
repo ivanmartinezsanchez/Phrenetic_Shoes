@@ -91,7 +91,7 @@ automáticos habrá que añadir un contrato de claves de idempotencia persistida
 4. Pulsar Execute una sola vez. Comprobar 201, estado pendiente y los importes.
 5. Consultar las variantes: el stock habrá disminuido en las unidades pedidas.
 
-Esta prueba crea un pedido persistente. Utilizar datos de prueba. Completar se explica más abajo; cancelar se implementará en su siguiente tarjeta; no simular una
+Esta prueba crea un pedido persistente. Utilizar datos de prueba. Completar y cancelar se explican más abajo; no simular una
 cancelación mediante un ajuste manual, porque dejaría el pedido pendiente.
 
 ## Archivos y comprobación
@@ -187,9 +187,61 @@ Para probar en Swagger:
 6. Repetir completar: debe devolver 409 y mantener el pedido completado.
 
 La acción es persistente. Utilizar un pedido de prueba: esta versión no incluye
-reapertura y la cancelación de la siguiente tarjeta solo admitirá pendientes.
+reapertura y la cancelación solo admite pendientes.
 Si todavía no hay pedidos, seguir primero la prueba de creación de esta guía.
 
 Los cambios están en app/api/pedidos.py y app/services/pedidos.py. Las pruebas de
 app/tests/test_pedidos.py y app/tests/test_order_concurrency.py verifican estados,
 repetición, rollback, datos conservados y dos peticiones HTTP simultáneas.
+
+## Cancelar un pedido y devolver sus unidades
+
+POST /pedidos/{pedido_id}/cancelar, sin cuerpo, admite únicamente pedidos
+pendientes. Devuelve 200 con estado=cancelado y los mismos detalles e importes
+históricos. Todas las cantidades vuelven al stock actual de sus variantes.
+
+Un pedido completado o cancelado devuelve 409 con Solo se pueden cancelar pedidos
+pendientes. Repetir una cancelación no devuelve las unidades otra vez. No se
+borran ventas ni se modifican fecha, cliente, cantidades o precios históricos.
+Un ID inexistente devuelve 404 y un ID inválido, 422.
+
+La devolución se permite aunque cliente, modelos o variantes estén inactivos.
+Sus estados se conservan. Se devuelven las cantidades originales, incluso si el
+precio actual ha cambiado. Una variante repetida en el alta ya quedó agrupada
+en un detalle, por lo que se devuelve su cantidad agrupada una sola vez.
+
+El stock devuelto se suma al stock vigente, conservando reposiciones, ajustes y
+compras posteriores. Si alguna devolución supera 2147483647, se rechaza toda
+la cancelación con 409: el pedido sigue pendiente y ninguna línea cambia stock.
+
+### Transacción y concurrencia
+
+Primero se bloquea el pedido y se comprueba que siga pendiente. Después se
+bloquean sus variantes por ID ascendente. Se validan todas las devoluciones antes
+de modificar stock. El cambio de estado y todas las devoluciones se confirman
+juntos; cualquier error revierte ambas cosas.
+
+Dos cancelaciones simultáneas del mismo pedido producen un 200 y un 409. Si se
+intenta completar y cancelar a la vez, solo una operación gana: si se completa,
+el stock permanece descontado; si se cancela, las unidades vuelven una vez.
+También se prueban cancelaciones de pedidos distintos con variantes compartidas
+y una cancelación simultánea con una reposición.
+
+### Probar en Swagger
+
+1. Consultar GET /pedidos y elegir un pedido pendiente de prueba. Anotar su ID.
+2. Revisar sus detalles y anotar el stock actual de cada variante mediante GET
+   /variantes/{variante_id}.
+3. Abrir POST /pedidos/{pedido_id}/cancelar, pulsar Try it out, introducir el ID
+   y pulsar Execute una sola vez.
+4. Comprobar 200, estado=cancelado y los mismos detalles, subtotales y total.
+5. Consultar las variantes: cada stock debe aumentar en la cantidad de su línea.
+6. Repetir cancelar: debe devolver 409 y mantener stock y pedido sin cambios.
+
+Si no hay pedidos pendientes, crear uno de prueba siguiendo esta guía. Crear
+descuenta existencias y cancelar las devuelve. Estas operaciones persisten en
+la base configurada. Un pedido cancelado no se puede completar ni reabrir.
+
+La implementación está en app/api/pedidos.py y app/services/pedidos.py. Los tests
+están en app/tests/test_pedidos.py y app/tests/test_order_concurrency.py. El evento
+Pedido cancelado se registra tras confirmar, sin datos de entrada y una sola vez.

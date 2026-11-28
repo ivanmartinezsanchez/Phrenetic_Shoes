@@ -102,3 +102,33 @@ def complete_order(session: Session, order_id: int) -> Pedido:
     session.commit()
     logger.info("Pedido completado")
     return order
+
+
+def cancel_order(session: Session, order_id: int) -> Pedido:
+    order = session.scalar(
+        select(Pedido).where(Pedido.id == order_id).with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if order is None:
+        raise ResourceNotFoundError("El pedido no existe")
+    if order.estado != "pendiente":
+        raise ResourceConflictError("Solo se pueden cancelar pedidos pendientes")
+    details = list(session.scalars(
+        select(DetallePedido).where(DetallePedido.pedido_id == order_id)
+        .order_by(DetallePedido.variante_id)
+    ))
+    quantities = {detail.variante_id: detail.cantidad for detail in details}
+    variants = list(session.scalars(
+        select(Variante).where(Variante.id.in_(quantities)).order_by(Variante.id)
+        .with_for_update().execution_options(populate_existing=True)
+    ))
+    # Validar todas las devoluciones antes de modificar existencias.
+    for variant in variants:
+        if variant.stock + quantities[variant.id] > 2147483647:
+            raise ResourceConflictError("La devolución supera el stock máximo permitido")
+    for variant in variants:
+        variant.stock += quantities[variant.id]
+    order.estado = "cancelado"
+    session.commit()
+    logger.info("Pedido cancelado")
+    return order

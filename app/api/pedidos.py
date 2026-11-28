@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_db
 from app.modelos import Pedido
 from app.schemas.pedido import PedidoConsulta, PedidoCreate, PedidoPage, PedidoRead
-from app.services.pedidos import complete_order, create_order, get_order, list_orders
+from app.services.pedidos import cancel_order, complete_order, create_order, get_order, list_orders
 
 router = APIRouter(prefix="/pedidos", tags=["Pedidos"])
 
@@ -89,3 +89,24 @@ def finish_order(
     session: Annotated[Session, Depends(get_db)],
 ) -> Pedido:
     return complete_order(session, pedido_id)
+
+
+@router.post(
+    "/{pedido_id}/cancelar",
+    response_model=PedidoRead,
+    summary="Cancelar un pedido pendiente y devolver existencias",
+    description=(
+        "Cambia pendiente a cancelado y devuelve todas las unidades en una transacción. "
+        "Conserva detalles e importes históricos. No requiere cuerpo. Repetir sobre "
+        "cancelados o cancelar completados devuelve 409 sin modificar stock."
+    ),
+    responses={
+        404: {"description": "El pedido no existe."},
+        409: {"description": "El pedido no está pendiente o la devolución supera el stock máximo."},
+    },
+)
+def void_order(
+    pedido_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    session: Annotated[Session, Depends(get_db)],
+) -> Pedido:
+    return cancel_order(session, pedido_id)

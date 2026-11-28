@@ -123,3 +123,44 @@ def test_simultaneous_completion_changes_state_once(concurrent_order_api, test_e
         assert connection.scalar(select(Variante.stock).where(Variante.id == variants[0])) == 3
         assert connection.scalar(select(Variante.stock).where(Variante.id == variants[1])) == 5
         assert connection.scalar(select(func.count()).select_from(DetallePedido)) == 1
+
+
+@pytest.mark.parametrize("scenario", ["same_order", "complete_race", "replenishment", "different_orders"])
+def test_cancellation_concurrency_returns_units_once(concurrent_order_api, test_engine, scenario):
+    app, customers, variants = concurrent_order_api
+    with TestClient(app) as client:
+        created = client.post("/pedidos", json={"cliente_id": customers[0], "lineas": [{"variante_id": id, "cantidad": 1} for id in variants]})
+        assert created.status_code == 201
+        order_id = created.json()["id"]
+        first_url = f"/pedidos/{order_id}/cancelar"
+        second_url, second_body = first_url, None
+        if scenario == "complete_race":
+            second_url = f"/pedidos/{order_id}/completar"
+        elif scenario == "replenishment":
+            second_url, second_body = f"/variantes/{variants[0]}/reposiciones", {"cantidad": 3}
+        elif scenario == "different_orders":
+            other = client.post("/pedidos", json={"cliente_id": customers[1], "lineas": [{"variante_id": id, "cantidad": 1} for id in reversed(variants)]})
+            assert other.status_code == 201
+            second_url = f"/pedidos/{other.json()['id']}/cancelar"
+    start = Barrier(2)
+
+    def request(item):
+        url, body = item
+        with TestClient(app) as client:
+            start.wait(timeout=10)
+            kwargs = {} if body is None else {"json": body}
+            return client.post(url, **kwargs).status_code
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        statuses = list(executor.map(request, [(first_url, None), (second_url, second_body)]))
+    if scenario in {"same_order", "complete_race"}:
+        assert sorted(statuses) == [200, 409]
+    else:
+        assert statuses == [200, 200]
+    with test_engine.connect() as connection:
+        verify_test_connection(connection)
+        state = connection.scalar(select(Pedido.estado).where(Pedido.id == order_id))
+        completed_won = scenario == "complete_race" and statuses[1] == 200
+        assert state == ("completado" if completed_won else "cancelado")
+        expected = [4, 4] if completed_won else ([8, 5] if scenario == "replenishment" else [5, 5])
+        assert [connection.scalar(select(Variante.stock).where(Variante.id == id)) for id in variants] == expected

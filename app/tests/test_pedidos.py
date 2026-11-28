@@ -401,3 +401,113 @@ def test_complete_operation_documented(client):
     operation = client.get("/openapi.json").json()["paths"]["/pedidos/{pedido_id}/completar"]["post"]
     assert {"200", "404", "409", "422"}.issubset(operation["responses"])
     assert "requestBody" not in operation
+
+
+def test_cancel_returns_each_line_and_preserves_history(client, db_session, stored_orders, order_catalog):
+    original = stored_orders[0]
+    before = client.get(f"/pedidos/{original['id']}").json()
+    response = client.post(f"/pedidos/{original['id']}/cancelar")
+    assert response.status_code == 200
+    assert response.json() == {**original, "estado": "cancelado"}
+    db_session.expunge_all()
+    after = client.get(f"/pedidos/{original['id']}").json()
+    assert {key: after[key] for key in ["id", "cliente_id", "fecha_creacion", "total", "cliente"]} == {key: before[key] for key in ["id", "cliente_id", "fecha_creacion", "total", "cliente"]}
+    for old, new in zip(before["detalles"], after["detalles"]):
+        assert {key: new[key] for key in original["detalles"][0]} == {key: old[key] for key in original["detalles"][0]}
+        assert new["variante"]["stock"] == old["variante"]["stock"] + old["cantidad"]
+    assert [db_session.get(Variante, id).stock for id in order_catalog["variants"]] == [3, 1]
+    assert all(db_session.get(Pedido, o["id"]).estado == "pendiente" for o in stored_orders[1:])
+    assert db_session.scalar(select(func.count()).select_from(DetallePedido)) == 6
+
+
+def test_cancel_grouped_variant_returns_combined_quantity_once(client, db_session, order_catalog):
+    variant_id = order_catalog["variants"][0]
+    response = client.post("/pedidos", json={"cliente_id": order_catalog["customer"], "lineas": [{"variante_id": variant_id, "cantidad": 2}, {"variante_id": variant_id, "cantidad": 3}]})
+    assert response.status_code == 201
+    assert client.post(f"/pedidos/{response.json()['id']}/cancelar").status_code == 200
+    db_session.expunge_all()
+    assert db_session.get(Variante, variant_id).stock == 5
+
+
+@pytest.mark.parametrize("state", ["completado", "cancelado"])
+def test_cancel_invalid_state_preserves_everything(client, db_session, stored_orders, state):
+    original = stored_orders[0]
+    db_session.get(Pedido, original["id"]).estado = state
+    db_session.commit()
+    db_session.expunge_all()
+    before = client.get(f"/pedidos/{original['id']}").json()
+    response = client.post(f"/pedidos/{original['id']}/cancelar")
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Solo se pueden cancelar pedidos pendientes"}
+    assert client.get(f"/pedidos/{original['id']}").json() == before
+
+
+def test_cancel_repeat_does_not_return_stock_again(client, stored_orders, monkeypatch):
+    logger = Mock()
+    monkeypatch.setattr(order_service, "logger", logger)
+    url = f"/pedidos/{stored_orders[0]['id']}"
+    assert client.post(f"{url}/cancelar").status_code == 200
+    before = client.get(url).json()
+    assert client.post(f"{url}/cancelar").status_code == 409
+    assert client.get(url).json() == before
+    assert client.post(f"{url}/completar").status_code == 409
+    logger.info.assert_called_once_with("Pedido cancelado")
+
+
+def test_cancel_inactive_catalog_and_customer_retains_historical_prices(client, db_session, stored_orders, order_catalog):
+    db_session.get(Cliente, order_catalog["customer"]).activo = False
+    for id in order_catalog["products"]:
+        product = db_session.get(Producto, id)
+        product.activo = False
+        product.precio = Decimal("999.00")
+    for id in order_catalog["variants"]:
+        db_session.get(Variante, id).activo = False
+    db_session.commit()
+    db_session.expunge_all()
+    response = client.post(f"/pedidos/{stored_orders[0]['id']}/cancelar")
+    assert response.status_code == 200
+    assert response.json()["total"] == "119.80"
+    db_session.expunge_all()
+    assert [db_session.get(Variante, id).stock for id in order_catalog["variants"]] == [3, 1]
+    assert all(not db_session.get(Variante, id).activo for id in order_catalog["variants"])
+
+
+def test_cancel_overflow_in_second_line_rejects_entire_return(client, db_session, stored_orders, order_catalog):
+    db_session.get(Variante, order_catalog["variants"][1]).stock = 2147483647
+    db_session.commit()
+    db_session.expunge_all()
+    before = client.get(f"/pedidos/{stored_orders[0]['id']}").json()
+    assert client.post(f"/pedidos/{stored_orders[0]['id']}/cancelar").status_code == 409
+    assert client.get(f"/pedidos/{stored_orders[0]['id']}").json() == before
+
+
+def test_cancel_at_stock_upper_bound(client, db_session, stored_orders, order_catalog):
+    db_session.get(Variante, order_catalog["variants"][1]).stock = 2147483646
+    db_session.commit()
+    assert client.post(f"/pedidos/{stored_orders[0]['id']}/cancelar").status_code == 200
+    db_session.expunge_all()
+    assert db_session.get(Variante, order_catalog["variants"][1]).stock == 2147483647
+
+
+def test_cancel_failure_after_flush_rolls_back_state_and_stock(client, db_session, stored_orders, monkeypatch):
+    url = f"/pedidos/{stored_orders[0]['id']}"
+    before = client.get(url).json()
+    def fail_commit():
+        db_session.flush()
+        raise RuntimeError("Fallo de prueba al cancelar")
+    monkeypatch.setattr(db_session, "commit", fail_commit)
+    with pytest.raises(RuntimeError, match="Fallo de prueba"):
+        client.post(f"{url}/cancelar")
+    db_session.expunge_all()
+    assert client.get(url).json() == before
+
+
+@pytest.mark.parametrize("order_id, expected", [("9223372036854775807", 404), ("abc", 422), ("0", 422), ("-1", 422), ("9223372036854775808", 422)])
+def test_cancel_invalid_or_missing_id(client, order_id, expected):
+    assert client.post(f"/pedidos/{order_id}/cancelar").status_code == expected
+
+
+def test_cancel_documented(client):
+    operation = client.get("/openapi.json").json()["paths"]["/pedidos/{pedido_id}/cancelar"]["post"]
+    assert {"200", "404", "409", "422"}.issubset(operation["responses"])
+    assert "requestBody" not in operation
