@@ -165,3 +165,148 @@ def test_order_logs_only_success(client, order_catalog, monkeypatch):
 def test_order_documentation(client):
     operation = client.get("/openapi.json").json()["paths"]["/pedidos"]["post"]
     assert {"201", "404", "409", "422"}.issubset(operation["responses"])
+
+
+@pytest.fixture
+def stored_orders(client, db_session, order_catalog):
+    body = {"cliente_id": order_catalog["customer"], "lineas": [
+        {"variante_id": order_catalog["variants"][0], "cantidad": 1},
+        {"variante_id": order_catalog["variants"][1], "cantidad": 1},
+    ]}
+    saved = []
+    for _ in range(3):
+        response = client.post("/pedidos", json=body)
+        assert response.status_code == 201
+        saved.append(response.json())
+    db_session.expunge_all()
+    return saved
+
+
+def test_list_orders_empty(client):
+    response = client.get("/pedidos")
+    assert response.status_code == 200
+    assert response.json() == {"items": [], "total": 0, "limit": 20, "offset": 0}
+
+
+def test_read_order_contains_customer_variants_and_historical_amounts(client, stored_orders, order_catalog):
+    original = stored_orders[0]
+    response = client.get(f"/pedidos/{original['id']}")
+    assert response.status_code == 200
+    data = response.json()
+    assert {k: data[k] for k in ["id", "cliente_id", "fecha_creacion", "estado", "total"]} == {k: original[k] for k in ["id", "cliente_id", "fecha_creacion", "estado", "total"]}
+    assert data["cliente"]["id"] == order_catalog["customer"]
+    assert data["cliente"]["nombre"] == "Pedido"
+    assert data["total"] == "119.80"
+    assert [line["variante_id"] for line in data["detalles"]] == order_catalog["variants"]
+    for line, original_line in zip(data["detalles"], original["detalles"]):
+        assert {key: line[key] for key in original_line} == original_line
+        assert line["variante"]["id"] == line["variante_id"]
+        assert line["variante"]["sku"]
+        assert line["variante"]["talla"]
+        assert line["variante"]["color"]
+
+
+def test_order_amounts_survive_price_change_and_inactive_records(client, db_session, stored_orders, order_catalog):
+    product = db_session.get(Producto, order_catalog["products"][0])
+    product.precio = Decimal("99.99")
+    product.activo = False
+    db_session.get(Cliente, order_catalog["customer"]).activo = False
+    db_session.get(Variante, order_catalog["variants"][0]).activo = False
+    db_session.commit()
+    db_session.expunge_all()
+    response = client.get(f"/pedidos/{stored_orders[0]['id']}")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == "119.80"
+    assert data["detalles"][0]["precio_unitario"] == "49.90"
+    assert data["detalles"][0]["subtotal"] == "49.90"
+    assert data["detalles"][0]["variante"]["activo"] is False
+    assert data["cliente"]["activo"] is False
+    assert all(item["total"] == "119.80" for item in client.get("/pedidos").json()["items"])
+
+
+def test_orders_stable_pagination_with_equal_dates(client, db_session, stored_orders):
+    from datetime import datetime, timezone
+
+    for original in stored_orders:
+        db_session.get(Pedido, original["id"]).fecha_creacion = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    db_session.commit()
+    db_session.expunge_all()
+    first = client.get("/pedidos", params={"limit": 2}).json()
+    second = client.get("/pedidos", params={"limit": 2, "offset": 2}).json()
+    assert first["total"] == second["total"] == 3
+    assert first["limit"] == second["limit"] == 2
+    assert first["offset"] == 0 and second["offset"] == 2
+    assert [item["id"] for item in first["items"] + second["items"]] == [o["id"] for o in reversed(stored_orders)]
+
+
+def test_orders_sort_by_date_before_id(client, db_session, stored_orders):
+    from datetime import datetime, timezone
+
+    db_session.get(Pedido, stored_orders[0]["id"]).fecha_creacion = datetime(2099, 1, 1, tzinfo=timezone.utc)
+    db_session.commit()
+    db_session.expunge_all()
+    assert client.get("/pedidos").json()["items"][0]["id"] == stored_orders[0]["id"]
+
+
+@pytest.mark.parametrize("offset", [100, 9223372036854775807])
+def test_empty_order_page_preserves_total(client, stored_orders, offset):
+    response = client.get("/pedidos", params={"offset": offset})
+    assert response.status_code == 200
+    assert response.json() == {"items": [], "total": 3, "limit": 20, "offset": offset}
+
+
+@pytest.mark.parametrize("query", ["limit=0", "limit=-1", "limit=101", "limit=abc", "offset=-1", "offset=abc", "offset=9223372036854775808"])
+def test_order_pagination_invalid(client, query):
+    assert client.get(f"/pedidos?{query}").status_code == 422
+
+
+def test_missing_order_404(client):
+    response = client.get("/pedidos/9223372036854775807")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "El pedido no existe"}
+
+
+@pytest.mark.parametrize("order_id", ["abc", "0", "-1", "9223372036854775808"])
+def test_invalid_order_id(client, order_id):
+    assert client.get(f"/pedidos/{order_id}").status_code == 422
+
+
+def test_reads_preserve_stock_and_order_states(client, db_session, stored_orders, order_catalog):
+    for original, state in zip(stored_orders, ["pendiente", "completado", "cancelado"]):
+        db_session.get(Pedido, original["id"]).estado = state
+    db_session.commit()
+    db_session.expunge_all()
+    before = [db_session.get(Variante, id).stock for id in order_catalog["variants"]]
+    listed = client.get("/pedidos").json()
+    assert {item["estado"] for item in listed["items"]} == {"pendiente", "completado", "cancelado"}
+    for original in stored_orders:
+        assert client.get(f"/pedidos/{original['id']}").status_code == 200
+    db_session.expunge_all()
+    assert [db_session.get(Variante, id).stock for id in order_catalog["variants"]] == before
+    assert db_session.scalar(select(func.count()).select_from(Pedido)) == 3
+    assert db_session.scalar(select(func.count()).select_from(DetallePedido)) == 6
+
+
+def test_list_orders_loads_related_records_in_batches(client, db_session, stored_orders):
+    from sqlalchemy import event
+
+    selects = []
+    connection = db_session.connection()
+    def record(conn, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("SELECT"):
+            selects.append(statement)
+    event.listen(connection, "before_cursor_execute", record)
+    try:
+        response = client.get("/pedidos")
+    finally:
+        event.remove(connection, "before_cursor_execute", record)
+    assert response.status_code == 200
+    assert len(response.json()["items"]) == 3
+    assert len(selects) <= 5
+
+
+def test_order_reads_documented(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    assert {p["name"] for p in paths["/pedidos"]["get"]["parameters"]} == {"limit", "offset"}
+    assert {"200", "404", "422"}.issubset(paths["/pedidos/{pedido_id}"]["get"]["responses"])

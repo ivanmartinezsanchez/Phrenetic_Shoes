@@ -43,5 +43,5 @@ class Pedido(Base):
 
     cliente: Mapped[Cliente] = relationship(back_populates="pedidos")
     detalles: Mapped[list[DetallePedido]] = relationship(
-        back_populates="pedido", passive_deletes="all"
+        back_populates="pedido", passive_deletes="all", order_by="DetallePedido.variante_id"
     )

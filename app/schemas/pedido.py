@@ -4,6 +4,9 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, computed_field
 
+from app.schemas.cliente import ClienteRead
+from app.schemas.variante import VarianteRead
+
 
 class LineaPedidoCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -47,3 +50,19 @@ class PedidoRead(BaseModel):
     @property
     def total(self) -> Decimal:
         return sum((line.subtotal for line in self.detalles), Decimal("0.00"))
+
+
+class DetallePedidoConsulta(DetallePedidoRead):
+    variante: VarianteRead
+
+
+class PedidoConsulta(PedidoRead):
+    cliente: ClienteRead
+    detalles: list[DetallePedidoConsulta]
+
+
+class PedidoPage(BaseModel):
+    items: list[PedidoConsulta]
+    total: int
+    limit: int
+    offset: int

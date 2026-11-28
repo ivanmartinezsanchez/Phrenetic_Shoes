@@ -63,8 +63,7 @@ Respuestas:
 
 Esta operación no es idempotente: repetir una petición válida crea otro pedido y
 descuenta stock de nuevo. No realizar reintentos automáticos. Si se pierde la
-respuesta, comprobar los pedidos en la base antes de repetir; la consulta de
-pedidos por API se desarrolla en la siguiente tarea.
+respuesta, consultar GET /pedidos antes de repetir y revisar los pedidos recientes. También se pueden comprobar en pgAdmin con las consultas siguientes.
 
 Para comprobar en pgAdmin sin alterar datos:
 
@@ -114,3 +113,45 @@ python -m pytest -q
 Las pruebas usan phrenetic_test. Las pruebas concurrentes confirman registros
 temporales para compartirlos entre conexiones y eliminan solo sus propios IDs.
 No se crean pedidos en phrenetic_dev durante las pruebas automatizadas.
+
+## Consultar pedidos
+
+GET /pedidos devuelve items, total, limit y offset. limit vale 20 por defecto y
+admite de 1 a 100; offset vale 0 y admite enteros entre 0 y 9223372036854775807.
+total cuenta pedidos antes de paginar. Sin pedidos se devuelve 200 con items=[]
+y total=0. Si la página excede los resultados, items=[] conserva el total existente.
+Los filtros por cliente, estado y fechas se incorporarán en la tarea #25.
+
+Los pedidos aparecen del más reciente al más antiguo, por fecha_creacion e ID
+descendentes. El ID resuelve empates de fecha. Los detalles se ordenan por ID de
+variante ascendente. Se incluyen todos los estados: pendiente, completado y cancelado.
+
+GET /pedidos/{pedido_id} consulta un pedido concreto. Un ID válido inexistente
+devuelve 404 con El pedido no existe. Un ID no entero, no positivo o fuera del
+rango BIGINT devuelve 422. Los parámetros de paginación inválidos también dan 422.
+
+Ambas consultas devuelven los campos de creación y además:
+
+- cliente: datos y estado actuales del cliente.
+- detalles[].variante: identidad, SKU, talla, color, stock y estado actuales de la variante.
+
+Los importes usan exclusivamente detalles[].precio_unitario, el precio histórico
+guardado al crear el pedido. Cambiar el catálogo conserva subtotal y total. Los
+datos de contacto del cliente y el stock o estado de la variante son actuales;
+no son una fotografía histórica de esos campos. Los registros inactivos siguen
+siendo consultables desde los pedidos. Las consultas no modifican stock ni estados.
+
+Para probar en Swagger:
+
+1. Abrir GET /pedidos y pulsar Try it out y Execute.
+2. Si items está vacío, es un resultado correcto: todavía no hay pedidos en esa base.
+   Para crear uno, seguir la prueba manual de alta anterior, que sí descuenta stock.
+3. Si hay pedidos, copiar un id y ejecutar GET /pedidos/{pedido_id}.
+4. Revisar cliente, detalles, cantidad, precio_unitario, subtotal y total.
+5. Probar GET /pedidos con limit=2 y después offset=2 para consultar otra página.
+
+El servicio carga cliente, detalles y variantes en conjuntos para evitar consultas
+separadas por cada pedido. Las respuestas ampliadas se definen en PedidoConsulta,
+DetallePedidoConsulta y PedidoPage. La respuesta de POST conserva su contrato de alta.
+Las pruebas verifican importes históricos, inactivos, todos los estados, listado
+vacío, paginación, desempate, errores, carga agrupada y ausencia de cambios en stock.
