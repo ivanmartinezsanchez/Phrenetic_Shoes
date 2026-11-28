@@ -74,6 +74,13 @@ Cliente y catálogo deben estar activos y disponer de stock. Los enteros de
 variantes, cantidades y pedidos deben ser números JSON enteros. Los importes
 se recomiendan como texto decimal. Los precios de pedidos proceden del servidor.
 
+## Cuentas de acceso y alcance actual
+
+La estructura de usuarios y el comando de administrador se explican en
+[la guía de usuarios](usuarios.md). Todavía no hay rutas de registro ni login JWT,
+ni permisos por rol aplicados a estas operaciones. El comando local no añade
+endpoints a Swagger. Las cuentas se preparan para #33 y #34.
+
 ## Todas las operaciones actuales
 
 Los ejemplos presuponen IDs existentes. En rutas con parámetros, Swagger muestra

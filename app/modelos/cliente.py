@@ -9,6 +9,7 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.modelos.pedido import Pedido
+    from app.modelos.usuario import Usuario
 
 
 class Cliente(Base):
@@ -27,4 +28,8 @@ class Cliente(Base):
 
     pedidos: Mapped[list[Pedido]] = relationship(
         back_populates="cliente", passive_deletes="all"
+    )
+
+    usuario: Mapped[Usuario | None] = relationship(
+        back_populates="cliente", uselist=False, passive_deletes="all"
     )

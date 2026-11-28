@@ -35,28 +35,66 @@ def prepare_test_database() -> None:
             raise RuntimeError("Destino de pruebas inesperado.")
         connection.execute("SET search_path TO public, pg_catalog")
         connection.execute("SELECT pg_advisory_lock(733912, 2)")
-        tables = {
-            row[0] for row in connection.execute(
-                "SELECT table_name FROM information_schema.tables "
-                "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
-            )
-        }
-        if not tables:
-            schema = Path(__file__).resolve().parents[2] / "database" / "001_esquema.sql"
-            connection.execute(schema.read_text(encoding="utf-8"), prepare=False)
-        else:
-            expected = {"clientes", "productos", "variantes", "pedidos", "detalles_pedido"}
-            if not expected.issubset(tables):
-                raise RuntimeError("El esquema de pruebas existente está incompleto.")
-        trigger = connection.execute(
-            "SELECT 1 FROM pg_trigger "
-            "WHERE tgrelid = 'public.variantes'::regclass "
-            "AND tgname = 'trg_sku_variante' AND NOT tgisinternal"
-        ).fetchone()
-        if trigger is None:
-            raise RuntimeError("Falta el trigger de SKU en la base de pruebas.")
-        connection.execute("SELECT pg_advisory_unlock(733912, 2)")
-    print("phrenetic_test preparada con sus cinco tablas y el trigger de SKU.")
+        try:
+            _prepare_schema(connection)
+        finally:
+            connection.execute("SELECT pg_advisory_unlock(733912, 2)")
+    print("phrenetic_test preparada con sus seis tablas y el trigger de SKU.")
+
+
+def _prepare_schema(connection: psycopg.Connection) -> None:
+    """Inicializar o ampliar; el llamador debe verificar y aislar el destino."""
+    folder = Path(__file__).resolve().parents[2] / "database"
+    tables = {
+        row[0] for row in connection.execute(
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
+        )
+    }
+    expected = {"clientes", "productos", "variantes", "pedidos", "detalles_pedido"}
+    if not tables:
+        connection.execute((folder / "001_esquema.sql").read_text(encoding="utf-8"), prepare=False)
+    elif not expected.issubset(tables):
+        raise RuntimeError("El esquema de pruebas existente está incompleto.")
+    trigger = connection.execute(
+        "SELECT 1 FROM pg_trigger "
+        "WHERE tgrelid = 'public.variantes'::regclass "
+        "AND tgname = 'trg_sku_variante' AND NOT tgisinternal"
+    ).fetchone()
+    if trigger is None:
+        raise RuntimeError("Falta el trigger de SKU en la base de pruebas.")
+    if "usuarios" not in tables:
+        connection.execute((folder / "004_usuarios.sql").read_text(encoding="utf-8"), prepare=False)
+    columns = {
+        row[0]: row[1:] for row in connection.execute(
+            "SELECT column_name, data_type, is_nullable, character_maximum_length "
+            "FROM information_schema.columns "
+            "WHERE table_schema='public' AND table_name='usuarios'"
+        )
+    }
+    expected_columns = {
+        "id": ("bigint", "NO", None),
+        "nombre": ("character varying", "NO", 120),
+        "email": ("character varying", "NO", 254),
+        "password_hash": ("text", "NO", None),
+        "rol": ("character varying", "NO", 20),
+        "activo": ("boolean", "NO", None),
+        "fecha_creacion": ("timestamp with time zone", "NO", None),
+        "cliente_id": ("bigint", "YES", None),
+    }
+    constraints = {
+        row[0] for row in connection.execute(
+            "SELECT conname FROM pg_constraint WHERE conrelid='public.usuarios'::regclass"
+        )
+    }
+    required_constraints = {
+        "usuarios_pkey", "usuarios_nombre_check", "usuarios_email_check",
+        "usuarios_email_key", "usuarios_password_hash_check", "usuarios_rol_check",
+        "usuarios_cliente_id_key", "usuarios_cliente_id_fkey", "usuarios_rol_cliente_check",
+    }
+    if columns != expected_columns or not required_constraints.issubset(constraints):
+        raise RuntimeError("La tabla usuarios existente no corresponde al esquema esperado.")
+
 
 
 if __name__ == "__main__":

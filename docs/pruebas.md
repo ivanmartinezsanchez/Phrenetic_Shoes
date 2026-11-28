@@ -8,7 +8,7 @@ Instalar las dependencias con python -m pip install -r requirements.txt.
 El archivo local .env contiene la conexión de desarrollo y su contraseña.
 La variable TEST_DATABASE_NAME debe tener el valor phrenetic_test.
 DB_NAME debe apuntar a la base de desarrollo phrenetic_dev.
-El usuario PostgreSQL necesita permiso para crear la base de pruebas en su primer arranque.
+El usuario PostgreSQL necesita permiso para crear la base de pruebas y las bases temporales de los casos de instalación y actualización.
 
 ## Crear la base de pruebas
 
@@ -18,15 +18,14 @@ Ejecutar desde la raíz:
 python -m app.db.prepare_tests
 ~~~
 
-La orden crea phrenetic_test cuando falta y aplica database/001_esquema.sql
-a su esquema vacío. El resultado esperado es:
+La orden crea phrenetic_test cuando falta. En una base vacía aplica 001_esquema.sql y 004_usuarios.sql; en una base anterior añade usuarios si falta. El resultado esperado es:
 
 ~~~text
-phrenetic_test preparada con sus cinco tablas y el trigger de SKU.
+phrenetic_test preparada con sus seis tablas y el trigger de SKU.
 ~~~
 
 Se puede repetir para comprobar una instalación ya preparada.
-La orden conserva las tablas existentes y revisa que estén las cinco entidades
+La orden conserva las tablas existentes y revisa que estén las seis entidades
 y el trigger de SKU. Un esquema incompleto produce un error para su revisión.
 
 La base de pruebas empieza con el esquema. Cada caso prepara sus datos ficticios.
@@ -74,7 +73,8 @@ SELECT 'clientes' AS tabla, count(*) AS registros FROM clientes
 UNION ALL SELECT 'productos', count(*) FROM productos
 UNION ALL SELECT 'variantes', count(*) FROM variantes
 UNION ALL SELECT 'pedidos', count(*) FROM pedidos
-UNION ALL SELECT 'detalles_pedido', count(*) FROM detalles_pedido;
+UNION ALL SELECT 'detalles_pedido', count(*) FROM detalles_pedido
+UNION ALL SELECT 'usuarios', count(*) FROM usuarios;
 ~~~
 
 En una base recién preparada, los recuentos permanecen a cero tras la suite.
@@ -90,7 +90,7 @@ La base de desarrollo conserva sus clientes, catálogo y existencias.
 - Generación de SKU, valores por defecto y relaciones ORM con PostgreSQL.
 - Sustitución de la sesión utilizada por TestClient.
 
-La suite ya incluye clientes, catálogo, variantes, stock, pedidos y CSV.
+La suite incluye clientes, catálogo, variantes, stock, pedidos, CSV, usuarios, Argon2id y el comando de administrador.
 Las pruebas concurrentes usan conexiones independientes y datos confirmados en
 phrenetic_test; sus fixtures eliminan únicamente los IDs que crearon. El resto
 de los casos revierte su transacción exterior. No ejecutar suites simultáneas
@@ -113,20 +113,22 @@ Los tests verifican las reglas en PostgreSQL, incluido SKU, transacciones,
 concurrencia, filtros e importes históricos. El recorrido manual completo está
 en [la referencia de API](api.md).
 
-## Verificación de instalación realizada
+## Pruebas de usuarios y administrador
 
-Se verificó una copia separada del repositorio con un entorno virtual nuevo de
-Python 3.12.10. La copia no incluía .venv ni .env del proyecto original.
-La instalación de requirements.txt terminó correctamente y pip check devolvió
-No broken requirements found.
+- test_usuarios.py: relaciones, unicidad, roles, bajas y respuesta sin hash.
+- test_usuarios_schema.py: instalación nueva, actualización sin perder ventas ni
+  stock, repetición del preparador y rechazo de estructuras incompatibles.
+- test_passwords.py: Argon2id, sal aleatoria, verificación y límites de entrada.
+- test_admin_command.py: alta en phrenetic_test, datos inválidos, correos ocupados,
+  rollback y ausencia de credenciales en la salida.
 
-Se proporcionaron las variables locales solo al proceso de verificación, sin
-guardar ni mostrar contraseñas en la copia. Con el servidor PostgreSQL local ya
-disponible se ejecutó prepare_tests sobre phrenetic_test y pasaron 564 pruebas.
-También respondieron /health, /docs, /openapi.json y GET /productos.
+Los casos de esquema crean bases phrenetic_users_check_<identificador> en el mismo
+servidor de tests. Verifican primero el destino phrenetic_test y eliminan solo la
+base temporal de cada caso en finally. Las cuentas del comando se crean mediante
+una sesión de prueba sustituida, no mediante la conexión de desarrollo.
 
-El recorrido test_documented_workflow.py usa los ejemplos de OpenAPI, sustituye
-los IDs por los generados y comprueba las 23 operaciones publicadas. Sus datos
-se revierten mediante la fixture de tests. La comprobación de copia limpia usa
-las bases locales ya disponibles: no implica reinstalar el servidor PostgreSQL
-ni reinicializar phrenetic_dev. Para crear una base nueva, seguir database/README.md.
+La última suite local comprobada terminó con 634 pruebas superadas y pip check
+sin conflictos. phrenetic_test quedó con seis tablas sin registros y sin bases
+temporales pendientes. Ese resultado no implica que 004 se haya aplicado a desarrollo.
+El recorrido funcional de Swagger sigue cubriendo las 23 operaciones comerciales;
+el comando administrador se prueba por separado y no añade un endpoint.
