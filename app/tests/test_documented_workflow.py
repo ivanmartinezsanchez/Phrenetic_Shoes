@@ -1,0 +1,65 @@
+"""Recorrido de la guía usando ejemplos publicados en OpenAPI y datos aislados."""
+
+from copy import deepcopy
+
+
+def test_swagger_examples_cover_the_documented_workflow(client):
+    specification = client.get("/openapi.json").json()
+    schemas = specification["components"]["schemas"]
+    covered = set()
+
+    def request(method, template, expected=200, *, path=None, body=None):
+        covered.add((method, template))
+        kwargs = {} if body is None else {"json": body}
+        response = getattr(client, method)(path or template, **kwargs)
+        assert response.status_code == expected, response.text
+        return response
+
+    def example(name):
+        return deepcopy(schemas[name]["examples"][0])
+
+    assert request("get", "/health").json() == {"status": "ok"}
+    customer_body = example("ClienteCreate")
+    customer = request("post", "/clientes", 201, body=customer_body).json()
+    request("get", "/clientes")
+    customer_path = f"/clientes/{customer['id']}"
+    request("get", "/clientes/{cliente_id}", path=customer_path)
+    request("put", "/clientes/{cliente_id}", path=customer_path, body=customer_body)
+
+    product_body = example("ProductoCreate")
+    product = request("post", "/productos", 201, body=product_body).json()
+    request("get", "/productos")
+    product_path = f"/productos/{product['id']}"
+    request("get", "/productos/{producto_id}", path=product_path)
+    request("put", "/productos/{producto_id}", path=product_path, body=product_body)
+
+    variant_body = {**example("VarianteCreate"), "producto_id": product["id"]}
+    variant = request("post", "/variantes", 201, body=variant_body).json()
+    variant_path = f"/variantes/{variant['id']}"
+    request("get", "/variantes/{variante_id}", path=variant_path)
+    request("get", "/variantes/sku/{sku}", path=f"/variantes/sku/{variant['sku']}")
+    replenished = request("post", "/variantes/{variante_id}/reposiciones", path=variant_path+"/reposiciones", body=example("ReposicionCreate"))
+    assert replenished.json()["stock"] == 8
+    adjusted = request("post", "/variantes/{variante_id}/ajustes", path=variant_path+"/ajustes", body=example("AjusteStockCreate"))
+    assert adjusted.json()["stock"] == 6
+
+    order_body = example("PedidoCreate")
+    order_body["cliente_id"] = customer["id"]
+    order_body["lineas"][0]["variante_id"] = variant["id"]
+    first = request("post", "/pedidos", 201, body=order_body).json()
+    assert first["total"] == "99.80"
+    request("get", "/pedidos")
+    request("get", "/pedidos/{pedido_id}", path=f"/pedidos/{first['id']}")
+    request("post", "/pedidos/{pedido_id}/completar", path=f"/pedidos/{first['id']}/completar")
+    second = request("post", "/pedidos", 201, body=order_body).json()
+    request("post", "/pedidos/{pedido_id}/cancelar", path=f"/pedidos/{second['id']}/cancelar")
+    download = request("get", "/pedidos/exportar.csv", path=f"/pedidos/exportar.csv?cliente_id={customer['id']}&estado=cancelado")
+    assert b"99.80" in download.content
+    assert client.get(variant_path).json()["stock"] == 4
+
+    request("delete", "/variantes/{variante_id}", path=variant_path)
+    request("delete", "/productos/{producto_id}", path=product_path)
+    request("delete", "/clientes/{cliente_id}", path=customer_path)
+    assert client.get(f"/pedidos/{first['id']}").json()["estado"] == "completado"
+    expected = {(method, path) for path, operations in specification["paths"].items() for method in operations if method in {"get", "post", "put", "delete", "patch"}}
+    assert covered == expected

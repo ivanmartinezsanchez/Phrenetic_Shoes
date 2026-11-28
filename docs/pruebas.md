@@ -90,6 +90,43 @@ La base de desarrollo conserva sus clientes, catálogo y existencias.
 - Generación de SKU, valores por defecto y relaciones ORM con PostgreSQL.
 - Sustitución de la sesión utilizada por TestClient.
 
-Cada historia de clientes, catálogo y pedidos añadirá sus pruebas.
-Las pruebas de concurrencia necesitarán conexiones independientes y una
-preparación propia del caso.
+La suite ya incluye clientes, catálogo, variantes, stock, pedidos y CSV.
+Las pruebas concurrentes usan conexiones independientes y datos confirmados en
+phrenetic_test; sus fixtures eliminan únicamente los IDs que crearon. El resto
+de los casos revierte su transacción exterior. No ejecutar suites simultáneas
+contra la misma base de tests: cada ejecución necesita su destino aislado.
+
+## Comprobar una instalación nueva
+
+Crear un entorno virtual nuevo en una copia separada, instalar requirements.txt,
+ejecutar python -m pip check y configurar las variables de conexión locales.
+Después ejecutar python -m app.db.prepare_tests y python -m pytest -q.
+La instalación no reutiliza el .venv de otra copia. Las credenciales no se clonan:
+se completan localmente. /health y /docs comprueban el arranque; GET /productos
+comprueba además el acceso a la base configurada.
+
+## Resultado y alcance
+
+Registrar el resultado de la ejecución utilizada para revisar la PR. El número
+de pruebas aumenta al añadir historias; lo necesario es que toda la suite pase.
+Los tests verifican las reglas en PostgreSQL, incluido SKU, transacciones,
+concurrencia, filtros e importes históricos. El recorrido manual completo está
+en [la referencia de API](api.md).
+
+## Verificación de instalación realizada
+
+Se verificó una copia separada del repositorio con un entorno virtual nuevo de
+Python 3.12.10. La copia no incluía .venv ni .env del proyecto original.
+La instalación de requirements.txt terminó correctamente y pip check devolvió
+No broken requirements found.
+
+Se proporcionaron las variables locales solo al proceso de verificación, sin
+guardar ni mostrar contraseñas en la copia. Con el servidor PostgreSQL local ya
+disponible se ejecutó prepare_tests sobre phrenetic_test y pasaron 564 pruebas.
+También respondieron /health, /docs, /openapi.json y GET /productos.
+
+El recorrido test_documented_workflow.py usa los ejemplos de OpenAPI, sustituye
+los IDs por los generados y comprueba las 23 operaciones publicadas. Sus datos
+se revierten mediante la fixture de tests. La comprobación de copia limpia usa
+las bases locales ya disponibles: no implica reinstalar el servidor PostgreSQL
+ni reinicializar phrenetic_dev. Para crear una base nueva, seguir database/README.md.
