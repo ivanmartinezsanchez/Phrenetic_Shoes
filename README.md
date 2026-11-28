@@ -4,7 +4,7 @@ Proyecto individual de **Iván Martínez Sánchez** para el Bootcamp de Intelige
 
 API de clientes, catálogo, variantes por talla y color, pedidos y existencias.
 El punto de partida incluye esquema SQL, ejemplos, pruebas de restricciones y diagrama.
-La aplicación responde en /health, permite gestionar clientes y registrar modelos de calzado. Swagger describe las operaciones disponibles.
+La aplicación responde en /health, permite gestionar clientes, registrar modelos y consultar el catálogo con filtros y paginación. Swagger describe las operaciones disponibles.
 
 ## Catálogo
 
@@ -53,7 +53,7 @@ La preparación crea phrenetic_test con su esquema. La suite comprueba API, conf
 
 ## Documentación
 
-- [Registrar modelos de calzado](docs/productos.md).
+- [Registrar modelos y consultar el catálogo](docs/productos.md).
 
 - [Gestionar clientes desde Swagger](docs/clientes.md).
 

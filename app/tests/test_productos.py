@@ -2,9 +2,9 @@ from decimal import Decimal
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
-from app.modelos import Producto
+from app.modelos import Producto, Variante
 from app.services import productos as product_service
 
 
@@ -147,3 +147,232 @@ def test_product_registration_is_documented(client):
     assert schema["additionalProperties"] is False
     price_schema = specification["components"]["schemas"]["ProductoRead"]["properties"]["precio"]
     assert price_schema["type"] == "string"
+
+@pytest.fixture
+def stored_catalog(db_session):
+    products = [
+        Producto(nombre="Varela", precio=Decimal("49.90"), marca="Phrenetic", activo=True),
+        Producto(nombre="WaveSound", precio=Decimal("69.90"), activo=True),
+        Producto(nombre="MonicaOsmo", precio=Decimal("89.90"), activo=False),
+        Producto(nombre="Modelo sin variantes", precio=Decimal("79.90"), activo=True),
+    ]
+    variants = [
+        Variante(producto=products[0], talla="36", color="verde", stock=5),
+        Variante(producto=products[0], talla="38", color="rojo", stock=0),
+        Variante(producto=products[0], talla="40", color="amarillo", stock=4, activo=False),
+        Variante(producto=products[1], talla="37", color="rojo", stock=7),
+        Variante(producto=products[1], talla="39", color="verde", stock=0),
+        Variante(producto=products[2], talla="38", color="verde", stock=2),
+    ]
+    db_session.add_all(products + variants)
+    db_session.commit()
+    expected = []
+    for product in products:
+        expected.append(
+            {
+                "id": product.id,
+                "nombre": product.nombre,
+                "marca": product.marca,
+                "descripcion": product.descripcion,
+                "precio": f"{product.precio:.2f}",
+                "activo": product.activo,
+                "variantes": sorted(
+                    [
+                        {
+                            "id": variant.id,
+                            "producto_id": variant.producto_id,
+                            "sku": variant.sku,
+                            "talla": variant.talla,
+                            "color": variant.color,
+                            "stock": variant.stock,
+                            "activo": variant.activo,
+                        }
+                        for variant in variants if variant.producto is product
+                    ],
+                    key=lambda item: item["id"],
+                ),
+            }
+        )
+    db_session.expunge_all()
+    return sorted(expected, key=lambda item: item["id"])
+
+
+def test_empty_catalog(client):
+    response = client.get("/productos")
+    assert response.status_code == 200
+    assert response.json() == {"items": [], "total": 0, "limit": 20, "offset": 0}
+
+
+def test_catalog_lists_models_with_their_variants(client, stored_catalog):
+    response = client.get("/productos")
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": stored_catalog, "total": 4, "limit": 20, "offset": 0
+    }
+
+
+def test_catalog_counts_models_and_paginates_in_id_order(client, stored_catalog):
+    first = client.get("/productos", params={"limit": 2})
+    second = client.get("/productos", params={"limit": 2, "offset": 2})
+    assert first.status_code == second.status_code == 200
+    assert first.json()["items"] == stored_catalog[:2]
+    assert second.json()["items"] == stored_catalog[2:]
+    assert first.json()["total"] == second.json()["total"] == 4
+
+
+@pytest.mark.parametrize("offset", [100, 9223372036854775807])
+def test_catalog_page_beyond_last_keeps_total(client, stored_catalog, offset):
+    response = client.get("/productos", params={"limit": 100, "offset": offset})
+    assert response.status_code == 200
+    assert response.json() == {"items": [], "total": 4, "limit": 100, "offset": offset}
+
+
+def test_model_search_is_case_insensitive(client, stored_catalog):
+    response = client.get("/productos", params={"modelo": "wAvE"})
+    assert response.status_code == 200
+    assert response.json()["items"] == [stored_catalog[1]]
+    assert response.json()["total"] == 1
+
+
+@pytest.mark.parametrize(
+    "search, name",
+    [("%", "Modelo 100%"), ("_", "Modelo_A"), ("/", "Modelo/parte")],
+)
+def test_model_search_treats_special_characters_literally(
+    client, db_session, stored_catalog, search, name
+):
+    product = Producto(nombre=name, precio=Decimal("49.90"))
+    db_session.add(product)
+    db_session.commit()
+    response = client.get("/productos", params={"modelo": search})
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["nombre"] == name
+
+
+def test_size_and_color_must_match_the_same_variant(client, stored_catalog):
+    response = client.get("/productos", params={"talla": "36", "color": "rojo"})
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+    assert response.json()["total"] == 0
+
+
+def test_matching_variants_are_projected_with_the_model(client, stored_catalog):
+    response = client.get(
+        "/productos",
+        params={"modelo": "vAr", "talla": "36", "color": "verde", "disponible": "true"},
+    )
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"] == [
+        {**stored_catalog[0], "variantes": [stored_catalog[0]["variantes"][0]]}
+    ]
+
+
+def test_available_variants_require_both_active_states_and_stock(client, stored_catalog):
+    response = client.get("/productos", params={"disponible": "true"})
+    assert response.status_code == 200
+    assert response.json()["total"] == 2
+    assert response.json()["items"] == [
+        {**stored_catalog[0], "variantes": [stored_catalog[0]["variantes"][0]]},
+        {**stored_catalog[1], "variantes": [stored_catalog[1]["variantes"][0]]},
+    ]
+
+
+def test_unavailable_filter_returns_matching_unavailable_variants(client, stored_catalog):
+    response = client.get("/productos", params={"disponible": "false"})
+    assert response.status_code == 200
+    assert response.json()["total"] == 3
+    assert response.json()["items"] == [
+        {**stored_catalog[0], "variantes": stored_catalog[0]["variantes"][1:]},
+        {**stored_catalog[1], "variantes": [stored_catalog[1]["variantes"][1]]},
+        stored_catalog[2],
+    ]
+
+
+@pytest.mark.parametrize("active, indices", [(True, [0, 1, 3]), (False, [2])])
+def test_product_state_filter(client, stored_catalog, active, indices):
+    response = client.get("/productos", params={"activo": str(active).lower()})
+    assert response.status_code == 200
+    assert response.json()["items"] == [stored_catalog[index] for index in indices]
+    assert response.json()["total"] == len(indices)
+
+
+def test_inactive_product_cannot_match_available_filter(client, stored_catalog):
+    response = client.get("/productos", params={"activo": "false", "disponible": "true"})
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+    assert response.json()["total"] == 0
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"limit": 0}, {"limit": -1}, {"limit": 101}, {"limit": "abc"},
+        {"offset": -1}, {"offset": 9223372036854775808}, {"offset": "abc"},
+        {"talla": "41"}, {"talla": "36.5"}, {"color": "azul"}, {"color": "Verde"},
+        {"disponible": "desconocido"}, {"activo": "desconocido"},
+        {"modelo": ""}, {"modelo": "x" * 151}, {"modelo": "texto\x00invalido"},
+    ],
+)
+def test_invalid_catalog_parameters(client, stored_catalog, params):
+    assert client.get("/productos", params=params).status_code == 422
+
+
+@pytest.mark.parametrize("index", [0, 2, 3])
+def test_read_product_includes_all_variants(client, stored_catalog, index):
+    expected = stored_catalog[index]
+    response = client.get(f"/productos/{expected['id']}")
+    assert response.status_code == 200
+    assert response.json() == expected
+
+
+def test_missing_product_returns_404(client):
+    response = client.get("/productos/9223372036854775807")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "El modelo de calzado no existe"}
+
+
+@pytest.mark.parametrize("product_id", ["abc", "0", "-1", "9223372036854775808"])
+def test_invalid_product_id(client, product_id):
+    assert client.get(f"/productos/{product_id}").status_code == 422
+
+
+def test_loaded_variant_collections_follow_each_query(client, db_session, stored_catalog):
+    product = db_session.get(Producto, stored_catalog[0]["id"])
+    assert len(product.variantes) == 3
+    filtered = client.get("/productos", params={"modelo": "Varela", "talla": "38"})
+    assert filtered.status_code == 200
+    assert filtered.json()["items"][0]["variantes"] == [stored_catalog[0]["variantes"][1]]
+    complete = client.get(f"/productos/{product.id}")
+    assert complete.status_code == 200
+    assert complete.json() == stored_catalog[0]
+
+
+def test_catalog_loads_variants_without_per_product_queries(
+    client, test_engine, stored_catalog
+):
+    statements = []
+
+    def count_queries(connection, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("SELECT"):
+            statements.append(statement)
+
+    event.listen(test_engine, "before_cursor_execute", count_queries)
+    try:
+        response = client.get("/productos")
+    finally:
+        event.remove(test_engine, "before_cursor_execute", count_queries)
+
+    assert response.status_code == 200
+    assert response.json()["total"] == 4
+    assert len(statements) <= 3
+
+
+def test_catalog_queries_are_documented(client):
+    specification = client.get("/openapi.json").json()
+    listing = specification["paths"]["/productos"]["get"]
+    individual = specification["paths"]["/productos/{producto_id}"]["get"]
+    names = {item["name"] for item in listing["parameters"]}
+    assert {"limit", "offset", "modelo", "talla", "color", "disponible", "activo"} == names
+    assert {"200", "404", "422"}.issubset(individual["responses"])

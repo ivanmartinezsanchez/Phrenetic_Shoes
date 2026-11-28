@@ -1,12 +1,17 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db
 from app.modelos import Producto
-from app.schemas.producto import ProductoCreate, ProductoRead
-from app.services.productos import create_product
+from app.schemas.producto import (
+    ProductoCatalogRead,
+    ProductoCreate,
+    ProductoPage,
+    ProductoRead,
+)
+from app.services.productos import create_product, get_product, list_products
 
 router = APIRouter(prefix="/productos", tags=["Catálogo"])
 
@@ -31,3 +36,44 @@ def register_product(
     session: Annotated[Session, Depends(get_db)],
 ) -> Producto:
     return create_product(session, data)
+
+@router.get(
+    "",
+    response_model=ProductoPage,
+    summary="Consultar y filtrar el catálogo por páginas",
+    description=(
+        "Incluye activos e inactivos por defecto. Los filtros de talla, color y "
+        "disponibilidad se aplican a una misma variante y a las variantes devueltas. "
+        "Un modelo sin variantes aparece cuando esos filtros se omiten."
+    ),
+)
+def read_products(
+    session: Annotated[Session, Depends(get_db)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
+    modelo: Annotated[
+        str | None,
+        Query(min_length=1, max_length=150, pattern=r"^[^\x00]+$"),
+    ] = None,
+    talla: Literal["36", "37", "38", "39", "40"] | None = None,
+    color: Literal["verde", "amarillo", "rojo"] | None = None,
+    disponible: bool | None = None,
+    activo: bool | None = None,
+) -> ProductoPage:
+    return list_products(
+        session, limit, offset, modelo, talla, color, disponible, activo
+    )
+
+
+@router.get(
+    "/{producto_id}",
+    response_model=ProductoCatalogRead,
+    summary="Consultar un modelo y sus variantes",
+    description="Incluye todas las variantes del modelo, con su stock y estado.",
+    responses={404: {"description": "El modelo de calzado no existe."}},
+)
+def read_product(
+    producto_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    session: Annotated[Session, Depends(get_db)],
+) -> Producto:
+    return get_product(session, producto_id)
