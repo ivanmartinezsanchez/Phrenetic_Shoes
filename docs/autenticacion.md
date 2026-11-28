@@ -12,10 +12,13 @@ explican en [usuarios](usuarios.md).
 | POST /auth/token | Público, con límite de intentos. | Comprobar credenciales y emitir token. |
 | GET /auth/me | Token Bearer válido. | Consultar la cuenta autenticada. |
 
-En esta etapa solo /auth/me exige token. Los endpoints de clientes, catálogo,
-stock, pedidos y CSV todavía no aplican permisos. La tarea #34 incorporará la
-matriz por roles y la propiedad de los pedidos. El login por sí solo no protege
-esas operaciones comerciales.
+Además de /auth/me, las operaciones de clientes y las altas, modificaciones y
+bajas del catálogo y los cambios de stock exigen un token de administrador u
+operador. Sin sesión válida devuelven 401; una cuenta de cliente recibe 403.
+Las consultas del catálogo exigen sesión y limitan a los clientes a artículos
+activos con existencias. Los pedidos y el CSV se limitan al propietario para clientes; completar y cancelar
+requiere rol admin u operador.
+Consultar [el estado de los permisos](permisos.md).
 
 ## Configuración local
 
@@ -176,7 +179,7 @@ está codificado, no cifrado; la firma sirve para detectar cambios.
 
 La validación exige esos campos, el algoritmo permitido y fechas correctas. El
 rol se obtiene de la base, por lo que un cambio no depende de un rol antiguo en
-el token. get_current_user prepara esa identidad para la autorización de #34.
+el token. get_current_user entrega esa identidad a los controles de rol y propiedad.
 
 ## Límite de intentos
 

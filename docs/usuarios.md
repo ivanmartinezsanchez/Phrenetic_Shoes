@@ -14,7 +14,8 @@ las fichas comerciales y sus pedidos. Un cliente puede existir sin cuenta.
 La estructura y el comando local preparan las cuentas. El registro de clientes,
 el login JWT y la consulta /auth/me ya están implementados: consultar
 [autenticación](autenticacion.md). Solo /auth/me exige token actualmente. La
-autorización por rol y propiedad en las operaciones comerciales corresponde a #34.
+autorización por rol y propiedad se aplica en las operaciones comerciales; ver
+[permisos](permisos.md).
 
 El registro crea la cuenta y la ficha juntas en una transacción. Vincular una
 ficha anterior requerirá otro flujo autorizado que compruebe su propiedad. Enviar un cliente_id no prueba que esa ficha pertenezca a quien se registra.

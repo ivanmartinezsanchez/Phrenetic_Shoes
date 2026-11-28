@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db
-from app.modelos import Variante
+from app.api.dependencies import get_current_user, get_db, require_staff
+from app.modelos import Variante, Usuario
 from app.schemas.variante import (
     AjusteStockCreate, ReposicionCreate, VarianteCreate, VarianteRead,
 )
@@ -12,11 +12,15 @@ from app.services.variantes import (
     change_variant_stock, create_variant, deactivate_variant, get_variant, get_variant_by_sku,
 )
 
-router = APIRouter(prefix="/variantes", tags=["Variantes"])
+router = APIRouter(prefix="/variantes", tags=["Variantes"], responses={
+    401: {"description": "Se requiere una sesión válida y una cuenta activa."},
+    403: {"description": "El rol o el ámbito solicitado no permite esta operación."},
+})
 
 
 @router.post(
     "",
+    dependencies=[Depends(require_staff)],
     response_model=VarianteRead,
     status_code=status.HTTP_201_CREATED,
     summary="Crear una variante con SKU automático",
@@ -42,32 +46,35 @@ def register_variant(
     "/sku/{sku}",
     response_model=VarianteRead,
     summary="Consultar una variante por SKU",
-    description="Busca el SKU exacto, incluidas sus mayúsculas. Incluye variantes inactivas.",
+    description="Busca el SKU exacto, incluidas sus mayúsculas. Requiere sesión; los clientes solo ven variantes activas con stock de modelos activos.",
     responses={404: {"description": "La variante no existe."}},
 )
 def read_variant_by_sku(
     sku: Annotated[str, Path(min_length=1, max_length=64, pattern=r"^[^\x00]+$")],
+    user: Annotated[Usuario, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_db)],
 ) -> Variante:
-    return get_variant_by_sku(session, sku)
+    return get_variant_by_sku(session, sku, available_only=user.rol == "cliente")
 
 
 @router.get(
     "/{variante_id}",
     response_model=VarianteRead,
     summary="Consultar una variante por ID",
-    description="Devuelve identidad, stock y estado, incluso si está desactivada.",
+    description="Requiere sesión. El personal ve cualquier variante; los clientes solo las activas con stock de modelos activos.",
     responses={404: {"description": "La variante no existe."}},
 )
 def read_variant(
     variante_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    user: Annotated[Usuario, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_db)],
 ) -> Variante:
-    return get_variant(session, variante_id)
+    return get_variant(session, variante_id, available_only=user.rol == "cliente")
 
 
 @router.delete(
     "/{variante_id}",
+    dependencies=[Depends(require_staff)],
     response_model=VarianteRead,
     summary="Desactivar una variante",
     description=(
@@ -85,6 +92,7 @@ def disable_variant(
 
 @router.post(
     "/{variante_id}/reposiciones",
+    dependencies=[Depends(require_staff)],
     response_model=VarianteRead,
     summary="Reponer existencias de una variante",
     description=(
@@ -106,6 +114,7 @@ def replenish_variant(
 
 @router.post(
     "/{variante_id}/ajustes",
+    dependencies=[Depends(require_staff)],
     response_model=VarianteRead,
     summary="Ajustar existencias de una variante",
     description=(

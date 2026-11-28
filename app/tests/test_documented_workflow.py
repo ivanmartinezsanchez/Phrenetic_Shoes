@@ -3,15 +3,15 @@
 from copy import deepcopy
 
 
-def test_swagger_examples_cover_the_documented_workflow(client, auth_runtime):
-    specification = client.get("/openapi.json").json()
+def test_swagger_examples_cover_the_documented_workflow(staff_client, auth_runtime):
+    specification = staff_client.get("/openapi.json").json()
     schemas = specification["components"]["schemas"]
     covered = set()
 
     def request(method, template, expected=200, *, path=None, body=None):
         covered.add((method, template))
         kwargs = {} if body is None else {"json": body}
-        response = getattr(client, method)(path or template, **kwargs)
+        response = getattr(staff_client, method)(path or template, **kwargs)
         assert response.status_code == expected, response.text
         return response
 
@@ -23,11 +23,11 @@ def test_swagger_examples_cover_the_documented_workflow(client, auth_runtime):
     assert account["rol"] == "cliente" and account["cliente_id"] is not None
     covered.add(("post", "/auth/token"))
     credentials = example("RegistroCreate")
-    login = client.post("/auth/token", data={"username": credentials["email"], "password": credentials["password"]})
+    login = staff_client.post("/auth/token", data={"username": credentials["email"], "password": credentials["password"]})
     assert login.status_code == 200
     assert login.json()["token_type"] == "bearer"
     covered.add(("get", "/auth/me"))
-    mine = client.get("/auth/me", headers={"Authorization": "Bearer " + login.json()["access_token"]})
+    mine = staff_client.get("/auth/me", headers={"Authorization": "Bearer " + login.json()["access_token"]})
     assert mine.status_code == 200 and mine.json()["id"] == account["id"]
 
 
@@ -67,11 +67,11 @@ def test_swagger_examples_cover_the_documented_workflow(client, auth_runtime):
     request("post", "/pedidos/{pedido_id}/cancelar", path=f"/pedidos/{second['id']}/cancelar")
     download = request("get", "/pedidos/exportar.csv", path=f"/pedidos/exportar.csv?cliente_id={customer['id']}&estado=cancelado")
     assert b"99.80" in download.content
-    assert client.get(variant_path).json()["stock"] == 4
+    assert staff_client.get(variant_path).json()["stock"] == 4
 
     request("delete", "/variantes/{variante_id}", path=variant_path)
     request("delete", "/productos/{producto_id}", path=product_path)
     request("delete", "/clientes/{cliente_id}", path=customer_path)
-    assert client.get(f"/pedidos/{first['id']}").json()["estado"] == "completado"
+    assert staff_client.get(f"/pedidos/{first['id']}").json()["estado"] == "completado"
     expected = {(method, path) for path, operations in specification["paths"].items() for method in operations if method in {"get", "post", "put", "delete", "patch"}}
     assert covered == expected

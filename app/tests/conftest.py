@@ -85,3 +85,24 @@ def auth_runtime():
                 app.dependency_overrides.pop(key, None)
             else:
                 app.dependency_overrides[key] = value
+
+
+@pytest.fixture
+def staff_client(client, db_session, auth_runtime):
+    """Cliente HTTP autenticado para probar reglas comerciales internas."""
+    from app.modelos import Usuario
+    from app.utils.tokens import create_access_token
+
+    user = Usuario(nombre="Personal de pruebas", email="personal.pruebas@example.com",
+                   password_hash="hash_ficticio_no_utilizable", rol="admin")
+    db_session.add(user)
+    db_session.commit()
+    previous = client.headers.get("Authorization")
+    client.headers["Authorization"] = "Bearer " + create_access_token(user.id, settings=auth_runtime[0])
+    try:
+        yield client
+    finally:
+        if previous is None:
+            client.headers.pop("Authorization", None)
+        else:
+            client.headers["Authorization"] = previous

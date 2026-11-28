@@ -1,10 +1,10 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db
-from app.modelos import Producto
+from app.api.dependencies import get_current_user, get_db, require_staff
+from app.modelos import Producto, Usuario
 from app.schemas.producto import (
     ProductoCatalogRead,
     ProductoCreate,
@@ -15,11 +15,15 @@ from app.services.productos import (
     create_product, deactivate_product, get_product, list_products, update_product,
 )
 
-router = APIRouter(prefix="/productos", tags=["Catálogo"])
+router = APIRouter(prefix="/productos", tags=["Catálogo"], responses={
+    401: {"description": "Se requiere una sesión válida y una cuenta activa."},
+    403: {"description": "El rol o el ámbito solicitado no permite esta operación."},
+})
 
 
 @router.post(
     "",
+    dependencies=[Depends(require_staff)],
     response_model=ProductoRead,
     status_code=status.HTTP_201_CREATED,
     summary="Registrar un modelo de calzado",
@@ -44,12 +48,14 @@ def register_product(
     response_model=ProductoPage,
     summary="Consultar y filtrar el catálogo por páginas",
     description=(
-        "Incluye activos e inactivos por defecto. Los filtros de talla, color y "
+        "Requiere sesión. El personal puede consultar activos e inactivos; los clientes "
+        "solo modelos y variantes activos con stock. Los filtros de talla, color y "
         "disponibilidad se aplican a una misma variante y a las variantes devueltas. "
         "Un modelo sin variantes aparece cuando esos filtros se omiten."
     ),
 )
 def read_products(
+    user: Annotated[Usuario, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_db)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
@@ -62,6 +68,10 @@ def read_products(
     disponible: bool | None = None,
     activo: bool | None = None,
 ) -> ProductoPage:
+    if user.rol == "cliente":
+        if activo is False or disponible is False:
+            raise HTTPException(status_code=403, detail="Solo puedes consultar catálogo disponible")
+        activo, disponible = True, True
     return list_products(
         session, limit, offset, modelo, talla, color, disponible, activo
     )
@@ -71,18 +81,20 @@ def read_products(
     "/{producto_id}",
     response_model=ProductoCatalogRead,
     summary="Consultar un modelo y sus variantes",
-    description="Incluye todas las variantes del modelo, con su stock y estado.",
+    description="Requiere sesión. El personal ve todas las variantes; el cliente solo las activas con stock de modelos activos.",
     responses={404: {"description": "El modelo de calzado no existe."}},
 )
 def read_product(
     producto_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    user: Annotated[Usuario, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_db)],
 ) -> Producto:
-    return get_product(session, producto_id)
+    return get_product(session, producto_id, available_only=user.rol == "cliente")
 
 
 @router.put(
     "/{producto_id}",
+    dependencies=[Depends(require_staff)],
     response_model=ProductoRead,
     summary="Actualizar un modelo de calzado",
     description=(
@@ -105,6 +117,7 @@ def replace_product(
 
 @router.delete(
     "/{producto_id}",
+    dependencies=[Depends(require_staff)],
     response_model=ProductoRead,
     summary="Desactivar un modelo de calzado",
     description=(

@@ -30,18 +30,25 @@ def create_variant(session: Session, data: VarianteCreate) -> Variante:
     return variant
 
 
-def get_variant(session: Session, variant_id: int) -> Variante:
-    variant = session.get(Variante, variant_id)
+def _read_variant(session: Session, predicate, available_only: bool) -> Variante:
+    statement = select(Variante).where(predicate)
+    if available_only:
+        statement = statement.where(
+            Variante.activo.is_(True), Variante.stock > 0,
+            Variante.producto.has(Producto.activo.is_(True)),
+        )
+    variant = session.scalar(statement.execution_options(populate_existing=True))
     if variant is None:
         raise ResourceNotFoundError("La variante no existe")
     return variant
 
 
-def get_variant_by_sku(session: Session, sku: str) -> Variante:
-    variant = session.scalar(select(Variante).where(Variante.sku == sku))
-    if variant is None:
-        raise ResourceNotFoundError("La variante no existe")
-    return variant
+def get_variant(session: Session, variant_id: int, *, available_only: bool = False) -> Variante:
+    return _read_variant(session, Variante.id == variant_id, available_only)
+
+
+def get_variant_by_sku(session: Session, sku: str, *, available_only: bool = False) -> Variante:
+    return _read_variant(session, Variante.sku == sku, available_only)
 
 
 def deactivate_variant(session: Session, variant_id: int) -> Variante:

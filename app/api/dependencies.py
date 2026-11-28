@@ -75,3 +75,14 @@ def get_current_user(
     if user.rol == "cliente" and (user.cliente is None or not user.cliente.activo):
         raise _authentication_error(request)
     return user
+
+
+def require_staff(
+    request: Request,
+    user: Annotated[Usuario, Depends(get_current_user)],
+) -> Usuario:
+    """Permite operaciones internas solo a administradores y operadores activos."""
+    if user.rol not in {"admin", "operador"}:
+        log_http_error(request, 403, "Permiso insuficiente")
+        raise HTTPException(status_code=403, detail="No tienes permiso para esta operación")
+    return user

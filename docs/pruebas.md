@@ -127,9 +127,9 @@ servidor de tests. Verifican primero el destino phrenetic_test y eliminan solo l
 base temporal de cada caso en finally. Las cuentas del comando se crean mediante
 una sesión de prueba sustituida, no mediante la conexión de desarrollo.
 
-La última suite local comprobada terminó con 803 pruebas superadas y pip check
-sin conflictos. phrenetic_test quedó con seis tablas sin registros y sin bases
-temporales pendientes. Ese resultado no implica que 004 se haya aplicado a desarrollo.
+La última suite local comprobada terminó con 890 pruebas superadas.
+Tras ejecutar las pruebas de permisos, phrenetic_test conserva las seis tablas
+sin registros. Las pruebas usan esa base exclusiva y no modifican desarrollo.
 El recorrido funcional de Swagger cubre las 26 operaciones publicadas, incluidas las tres de autenticación;
 el comando administrador se prueba por separado y no añade un endpoint.
 
@@ -156,3 +156,17 @@ python -m pytest app/tests -q -k "auth or token or jwt or login"
 ```
 
 Consultar [la guía de autenticación](autenticacion.md) para el recorrido manual.
+
+
+## Pruebas de permisos
+
+test_permissions.py comprueba las rutas internas y de catálogo con los tres
+roles, la ausencia de sesión, usuarios inactivos y cambios de rol con token
+existente. Para pedidos incluye propiedad en detalle, listados, total y CSV,
+rechazo de filtros ajenos, creación sin cambios de stock cuando se deniega,
+y completar o cancelar exclusivamente como personal.
+
+El fixture staff_client autentica las pruebas comerciales con una cuenta ficticia.
+Las pruebas de concurrencia sustituyen explícitamente la identidad y el permiso
+para aislar el comportamiento transaccional. La autorización real se verifica
+con tokens de prueba en test_permissions.py.

@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db
+from app.api.dependencies import get_db, require_staff
 from app.modelos import Cliente
 from app.schemas.cliente import ClienteCreate, ClientePage, ClienteRead
 from app.services.clientes import (
@@ -14,7 +14,11 @@ from app.services.clientes import (
     update_client,
 )
 
-router = APIRouter(prefix="/clientes", tags=["Clientes"])
+router = APIRouter(
+    prefix="/clientes", tags=["Clientes"], dependencies=[Depends(require_staff)],
+    responses={401: {"description": "Se requiere una sesión válida."},
+               403: {"description": "Solo administradores y operadores."}},
+)
 
 
 @router.post(

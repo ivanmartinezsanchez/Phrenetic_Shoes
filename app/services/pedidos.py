@@ -89,10 +89,11 @@ def list_orders(
     return PedidoPage(items=orders, total=total, limit=limit, offset=offset)
 
 
-def get_order(session: Session, order_id: int) -> Pedido:
-    order = session.scalar(
-        select(Pedido).where(Pedido.id == order_id).options(*_order_read_options())
-    )
+def get_order(session: Session, order_id: int, *, cliente_id: int | None = None) -> Pedido:
+    statement = select(Pedido).where(Pedido.id == order_id)
+    if cliente_id is not None:
+        statement = statement.where(Pedido.cliente_id == cliente_id)
+    order = session.scalar(statement.options(*_order_read_options()))
     if order is None:
         raise ResourceNotFoundError("El pedido no existe")
     return order

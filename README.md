@@ -60,8 +60,8 @@ sin repetir el archivo. Arrancar FastAPI no crea tablas ni carga ejemplos.
 
 El esquema completo tiene seis tablas. La ampliación no crea cuentas ni modifica
 los datos comerciales. Para crear el primer administrador después de aplicar 004,
-seguir [la guía de usuarios](docs/usuarios.md). El registro, el login JWT y /auth/me están implementados. Los permisos de las
-operaciones comerciales se aplicarán en #34: por ahora solo /auth/me requiere token.
+seguir [la guía de usuarios](docs/usuarios.md). El registro, el login JWT y /auth/me están implementados. Las operaciones comerciales requieren autenticación y aplican permisos por rol
+y propiedad. Consulta [la matriz de permisos](docs/permisos.md).
 
 Comprobar la conexión desde la raíz con el entorno ya preparado:
 
