@@ -127,7 +127,7 @@ servidor de tests. Verifican primero el destino phrenetic_test y eliminan solo l
 base temporal de cada caso en finally. Las cuentas del comando se crean mediante
 una sesión de prueba sustituida, no mediante la conexión de desarrollo.
 
-La última suite local comprobada terminó con 890 pruebas superadas.
+La última suite local comprobada terminó con 945 pruebas superadas, incluyendo Redis real.
 Tras ejecutar las pruebas de permisos, phrenetic_test conserva las seis tablas
 sin registros. Las pruebas usan esa base exclusiva y no modifican desarrollo.
 El recorrido funcional de Swagger cubre las 26 operaciones publicadas, incluidas las tres de autenticación;
@@ -170,3 +170,16 @@ El fixture staff_client autentica las pruebas comerciales con una cuenta fictici
 Las pruebas de concurrencia sustituyen explícitamente la identidad y el permiso
 para aislar el comportamiento transaccional. La autorización real se verifica
 con tokens de prueba en test_permissions.py.
+
+
+## Caché Redis del catálogo
+
+La suite completa con PHRENETIC_TEST_REAL_REDIS=1 se ha comprobado localmente:
+945 pruebas superadas y pip check sin conflictos. Redis de pruebas se ejecuta
+en el puerto 6380 con claves UUID propias, eliminadas al terminar. Se verifica
+el listado con aciertos, caducidad, invalidaciones, fallos y permisos; la medida
+HTTP pasa de cuatro SELECT a uno al acertar en caché, conservando autenticación.
+Los casos de fallos y reloj controlado usan dobles. Sin Redis real, se omite
+el caso específico de caducidad real. Ver [instrucciones y límites](cache.md).
+La configuración de GitHub Actions incluye un Redis temporal para ejecutar
+estos casos; su resultado remoto se verificará al publicar la pull request.

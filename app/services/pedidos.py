@@ -11,6 +11,8 @@ from app.modelos import Cliente, DetallePedido, Pedido, Producto, Variante
 from app.schemas.pedido import PedidoCreate, PedidoPage
 from app.utils.exceptions import ResourceConflictError, ResourceNotFoundError
 
+from app.services.cache import invalidate_catalog
+
 logger = logging.getLogger("phrenetic")
 
 
@@ -63,6 +65,7 @@ def create_order(session: Session, data: PedidoCreate) -> Pedido:
         variant.stock -= quantity
     session.add(order)
     session.commit()
+    invalidate_catalog()
     logger.info("Pedido registrado")
     return order
 
@@ -140,6 +143,7 @@ def cancel_order(session: Session, order_id: int) -> Pedido:
         variant.stock += quantities[variant.id]
     order.estado = "cancelado"
     session.commit()
+    invalidate_catalog()
     logger.info("Pedido cancelado")
     return order
 

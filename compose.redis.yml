@@ -1,0 +1,24 @@
+# Solo Redis local: no modifica PostgreSQL ni arranca la API.
+name: phrenetic-cache
+
+x-redis: &redis
+  # Redis 8.10-alpine; digest verificado al preparar el entorno.
+  image: redis:8.10-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+  command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+  healthcheck:
+    test: ["CMD", "redis-cli", "ping"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+  mem_limit: 128m
+  restart: "no"
+
+services:
+  redis-dev:
+    <<: *redis
+    ports:
+      - "127.0.0.1:6379:6379"
+  redis-test:
+    <<: *redis
+    ports:
+      - "127.0.0.1:6380:6379"

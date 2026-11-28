@@ -11,6 +11,7 @@ from app.schemas.producto import (
     ProductoPage,
     ProductoRead,
 )
+from app.services.cache import CatalogCache, get_catalog_cache
 from app.services.productos import (
     create_product, deactivate_product, get_product, list_products, update_product,
 )
@@ -57,6 +58,7 @@ def register_product(
 def read_products(
     user: Annotated[Usuario, Depends(get_current_user)],
     session: Annotated[Session, Depends(get_db)],
+    cache: Annotated[CatalogCache, Depends(get_catalog_cache)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
     modelo: Annotated[
@@ -72,8 +74,11 @@ def read_products(
         if activo is False or disponible is False:
             raise HTTPException(status_code=403, detail="Solo puedes consultar catálogo disponible")
         activo, disponible = True, True
-    return list_products(
-        session, limit, offset, modelo, talla, color, disponible, activo
+    filters = dict(limit=limit, offset=offset, modelo=modelo, talla=talla,
+                   color=color, disponible=disponible, activo=activo)
+    return cache.get_or_load(
+        user_id=user.id, role=user.rol, filters=filters,
+        load=lambda: list_products(session, **filters),
     )
 
 

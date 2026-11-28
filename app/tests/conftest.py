@@ -106,3 +106,12 @@ def staff_client(client, db_session, auth_runtime):
             client.headers.pop("Authorization", None)
         else:
             client.headers["Authorization"] = previous
+
+
+@pytest.fixture(autouse=True)
+def isolated_catalog_cache(monkeypatch):
+    from app.services.cache import close_catalog_cache
+    close_catalog_cache()
+    monkeypatch.setenv("CACHE_ENABLED", "false")
+    yield
+    close_catalog_cache()

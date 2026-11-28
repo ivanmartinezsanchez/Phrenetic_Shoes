@@ -178,3 +178,12 @@ no reintentar automáticamente si se pierde la respuesta.
 - [Clientes](clientes.md), [modelos](productos.md), [variantes y stock](variantes.md), [pedidos y CSV](pedidos.md).
 - [Diagrama y diccionario](modelo-datos/README.md) y [HTML responsive](modelo-datos/modelo-zapateria.html).
 - [Tablero](https://github.com/users/ivanmartinezsanchez/projects/3).
+
+
+## Caché opcional del listado
+
+GET /productos puede reutilizar respuestas por usuario, rol, filtros y página
+durante 30 segundos. Se comprueban sesión y permisos en cada petición.
+Los cambios confirmados de catálogo o stock invalidan la generación compartida.
+Ante fallos de Redis se consulta PostgreSQL; las compras comprueban siempre
+stock y precios reales. Ver [configuración y límites](cache.md).
