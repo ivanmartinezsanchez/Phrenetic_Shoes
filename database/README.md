@@ -72,7 +72,7 @@ El esquema no garantiza por sí solo pedidos con al menos una línea, precios co
 
 Completar no descuenta otra vez. Cancelar solo pedidos pendientes y reponer stock una sola vez requiere una transacción y control de concurrencia. Los reintentos de creación también necesitan una decisión de idempotencia. Reposiciones y ajustes guardan stock actual, sin historial de movimientos.
 
-La API ya implementa y verifica conexión PostgreSQL, clientes, catálogo, variantes, stock y creación transaccional de pedidos. Completar pedidos también está implementado; cancelar se desarrolla en la siguiente tarea. Consultar docs/pedidos.md para el contrato de creación y reintentos.
+La API ya implementa y verifica conexión PostgreSQL, clientes, catálogo, variantes, stock y creación transaccional de pedidos. Completar y cancelar pedidos también están implementados con control de concurrencia. Consultar docs/pedidos.md para el contrato de creación y reintentos.
 
 ## Conectar la aplicación a PostgreSQL
 
