@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 
 class VarianteRead(BaseModel):
@@ -22,3 +22,22 @@ class VarianteCreate(BaseModel):
     talla: Literal["36", "37", "38", "39", "40"]
     color: Literal["verde", "amarillo", "rojo"]
     stock: Annotated[StrictInt, Field(ge=0, le=2147483647)] = 0
+
+
+class ReposicionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cantidad: Annotated[StrictInt, Field(gt=0, le=2147483647)]
+
+
+class AjusteStockCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    cantidad: Annotated[StrictInt, Field(ge=-2147483647, le=2147483647)]
+
+    @field_validator("cantidad")
+    @classmethod
+    def reject_zero(cls, value: int) -> int:
+        if value == 0:
+            raise ValueError("El ajuste debe sumar o restar unidades")
+        return value

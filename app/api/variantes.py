@@ -5,9 +5,11 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_db
 from app.modelos import Variante
-from app.schemas.variante import VarianteCreate, VarianteRead
+from app.schemas.variante import (
+    AjusteStockCreate, ReposicionCreate, VarianteCreate, VarianteRead,
+)
 from app.services.variantes import (
-    create_variant, deactivate_variant, get_variant, get_variant_by_sku,
+    change_variant_stock, create_variant, deactivate_variant, get_variant, get_variant_by_sku,
 )
 
 router = APIRouter(prefix="/variantes", tags=["Variantes"])
@@ -79,3 +81,46 @@ def disable_variant(
     session: Annotated[Session, Depends(get_db)],
 ) -> Variante:
     return deactivate_variant(session, variante_id)
+
+
+@router.post(
+    "/{variante_id}/reposiciones",
+    response_model=VarianteRead,
+    summary="Reponer existencias de una variante",
+    description=(
+        "Suma una cantidad entera positiva al stock actual. Permite variantes inactivas "
+        "sin reactivarlas. Cada petición válida suma de nuevo; no es idempotente."
+    ),
+    responses={
+        404: {"description": "La variante no existe."},
+        409: {"description": "El stock resultante supera el máximo permitido."},
+    },
+)
+def replenish_variant(
+    variante_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    data: ReposicionCreate,
+    session: Annotated[Session, Depends(get_db)],
+) -> Variante:
+    return change_variant_stock(session, variante_id, data.cantidad)
+
+
+@router.post(
+    "/{variante_id}/ajustes",
+    response_model=VarianteRead,
+    summary="Ajustar existencias de una variante",
+    description=(
+        "Suma una cantidad entera con signo, distinta de cero, al stock actual. "
+        "Una cantidad negativa resta unidades. Rechaza resultados negativos o fuera "
+        "de rango. Mantiene el estado activo y no es idempotente."
+    ),
+    responses={
+        404: {"description": "La variante no existe."},
+        409: {"description": "El stock resultante queda fuera del rango permitido."},
+    },
+)
+def adjust_variant_stock(
+    variante_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    data: AjusteStockCreate,
+    session: Annotated[Session, Depends(get_db)],
+) -> Variante:
+    return change_variant_stock(session, variante_id, data.cantidad)

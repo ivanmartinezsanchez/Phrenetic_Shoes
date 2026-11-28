@@ -55,3 +55,23 @@ def deactivate_variant(session: Session, variant_id: int) -> Variante:
         session.commit()
         logger.info("Variante desactivada")
     return variant
+
+
+def change_variant_stock(session: Session, variant_id: int, quantity: int) -> Variante:
+    variant = session.scalar(
+        select(Variante)
+        .where(Variante.id == variant_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if variant is None:
+        raise ResourceNotFoundError("La variante no existe")
+    new_stock = variant.stock + quantity
+    if new_stock < 0:
+        raise ResourceConflictError("El ajuste dejaría el stock por debajo de cero")
+    if new_stock > 2147483647:
+        raise ResourceConflictError("El stock resultante supera el máximo permitido")
+    variant.stock = new_stock
+    session.commit()
+    logger.info("Stock de variante actualizado")
+    return variant
