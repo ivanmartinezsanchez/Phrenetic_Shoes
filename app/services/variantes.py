@@ -28,3 +28,30 @@ def create_variant(session: Session, data: VarianteCreate) -> Variante:
     session.commit()
     logger.info("Variante registrada")
     return variant
+
+
+def get_variant(session: Session, variant_id: int) -> Variante:
+    variant = session.get(Variante, variant_id)
+    if variant is None:
+        raise ResourceNotFoundError("La variante no existe")
+    return variant
+
+
+def get_variant_by_sku(session: Session, sku: str) -> Variante:
+    variant = session.scalar(select(Variante).where(Variante.sku == sku))
+    if variant is None:
+        raise ResourceNotFoundError("La variante no existe")
+    return variant
+
+
+def deactivate_variant(session: Session, variant_id: int) -> Variante:
+    variant = session.scalar(
+        select(Variante).where(Variante.id == variant_id).with_for_update()
+    )
+    if variant is None:
+        raise ResourceNotFoundError("La variante no existe")
+    if variant.activo:
+        variant.activo = False
+        session.commit()
+        logger.info("Variante desactivada")
+    return variant
