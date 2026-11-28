@@ -10,11 +10,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db
+from app.api.dependencies import get_current_user, get_db, require_staff
 from app.api.pedidos import router as order_router
 from app.api.variantes import router as variant_router
 from app.db.testing import verify_test_connection
-from app.modelos import Cliente, DetallePedido, Pedido, Producto, Variante
+from app.modelos import Cliente, DetallePedido, Pedido, Producto, Variante, Usuario
 from app.utils.exceptions import register_exception_handlers
 
 
@@ -48,6 +48,9 @@ def concurrent_order_api(test_engine):
                 session.rollback()
                 raise
 
+    # Estas pruebas aíslan los bloqueos; test_permissions verifica la autorización real.
+    app.dependency_overrides[require_staff] = lambda: None
+    app.dependency_overrides[get_current_user] = lambda: Usuario(rol="admin", activo=True)
     app.dependency_overrides[get_db] = independent_session
     try:
         yield app, customer_ids, variant_ids

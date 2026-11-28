@@ -21,6 +21,17 @@ explícitamente una repetición.
 
 Hay 26 operaciones publicadas: 23 de sistema y negocio y 3 de autenticación.
 
+## Acceso a operaciones internas
+
+Para gestionar clientes, crear, modificar o desactivar productos y variantes,
+o reponer y ajustar stock, iniciar sesión en POST /auth/token con una cuenta
+admin u operador y pegar el token en Authorize. Una cuenta registrada mediante
+POST /auth/registro tiene rol cliente y no permite estas operaciones.
+
+Las consultas del catálogo requieren sesión; los clientes solo ven artículos
+activos con existencias. Pedidos y CSV se limitan al propietario para clientes; completar y cancelar
+requiere rol admin u operador. Ver [permisos](permisos.md).
+
 ## Entradas de ejemplo
 
 Swagger rellena estos cuerpos desde los esquemas. No enviar ID, activo, SKU,

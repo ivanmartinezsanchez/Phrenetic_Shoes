@@ -1,5 +1,17 @@
 # Crear pedidos
 
+## Autenticación y permisos
+
+Antes de usar estas rutas en Swagger, iniciar sesión y configurar Authorize.
+Admin y operador pueden gestionar pedidos de cualquier cliente activo. Una
+cuenta cliente solo crea pedidos con el cliente_id de GET /auth/me y consulta
+o exporta sus propios pedidos. No puede completar ni cancelar pedidos.
+Intentar enviar o filtrar otro cliente_id devuelve 403; consultar un pedido
+ajeno por ID devuelve 404. Sin sesión válida se devuelve 401.
+Los ejemplos de completar y cancelar de esta guía requieren una cuenta de
+personal. Ver [la matriz de permisos](permisos.md).
+
+
 POST /pedidos crea un pedido pendiente, sus líneas y el descuento de existencias
 en una sola transacción. La respuesta es HTTP 201.
 

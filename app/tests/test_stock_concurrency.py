@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db
+from app.api.dependencies import get_db, require_staff
 from app.api.variantes import router
 from app.db.testing import verify_test_connection
 from app.modelos import Producto, Variante
@@ -45,6 +45,8 @@ def concurrent_stock_api(test_engine):
                 session.rollback()
                 raise
 
+    # Estas pruebas aíslan los bloqueos; test_permissions verifica la autorización real.
+    app.dependency_overrides[require_staff] = lambda: None
     app.dependency_overrides[get_db] = independent_session
     try:
         yield app, variant_id

@@ -65,11 +65,15 @@ def list_products(
     return ProductoPage(items=products, total=total, limit=limit, offset=offset)
 
 
-def get_product(session: Session, product_id: int) -> Producto:
+def get_product(session: Session, product_id: int, *, available_only: bool = False) -> Producto:
+    statement = select(Producto).where(Producto.id == product_id)
+    relationship_path = Producto.variantes
+    if available_only:
+        available = and_(Variante.activo.is_(True), Variante.stock > 0)
+        statement = statement.where(Producto.activo.is_(True), Producto.variantes.any(available))
+        relationship_path = relationship_path.and_(available)
     product = session.scalar(
-        select(Producto)
-        .where(Producto.id == product_id)
-        .options(selectinload(Producto.variantes))
+        statement.options(selectinload(relationship_path))
         .execution_options(populate_existing=True)
     )
     if product is None:
