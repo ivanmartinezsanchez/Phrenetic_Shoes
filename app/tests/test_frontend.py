@@ -22,7 +22,7 @@ def test_frontend_entry_serves_login_without_changing_openapi(client):
 
 @pytest.mark.parametrize("path,mime", [
     ("css/styles.css", "text/css"), ("js/app.js", "javascript"),
-    ("js/auth.js", "javascript"), ("js/api.js", "javascript"), ("js/format.js", "javascript"), ("js/clients.js", "javascript"), ("js/dialogs.js", "javascript"), ("js/catalog.js", "javascript"),
+    ("js/auth.js", "javascript"), ("js/api.js", "javascript"), ("js/format.js", "javascript"), ("js/clients.js", "javascript"), ("js/dialogs.js", "javascript"), ("js/catalog.js", "javascript"), ("js/stock.js", "javascript"),
 ])
 def test_frontend_assets_have_correct_mime_and_no_store(client, path, mime):
     response = client.get("/app/" + path)

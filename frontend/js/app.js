@@ -1,4 +1,5 @@
 import { request } from "./api.js";
+import { createStockView } from "./stock.js";
 import { createCatalogView } from "./catalog.js";
 import { createClientsView } from "./clients.js";
 import { formatEuro } from "./format.js";
@@ -22,22 +23,24 @@ function concealPassword() {
 function closeMenu() { if ($("mobile-menu").open) $("mobile-menu").close(); $("menu-button").setAttribute("aria-expanded", "false"); }
 function route(focus = true) {
   const session = currentSession(); if (!session) return;
-  let page = location.hash === "#cuenta" ? "cuenta" : location.hash === "#clientes" ? "clientes" : location.hash === "#catalogo" ? "catalogo" : "inicio";
-  if (page === "clientes" && !staff(session.user)) {
+  let page = location.hash === "#cuenta" ? "cuenta" : location.hash === "#clientes" ? "clientes" : location.hash === "#catalogo" ? "catalogo" : location.hash === "#existencias" ? "existencias" : "inicio";
+  if (["clientes", "existencias"].includes(page) && !staff(session.user)) {
     page = "inicio"; history.replaceState(null, "", location.pathname + location.search + "#inicio");
   }
   $("home-panel").hidden = page !== "inicio";
   $("account-panel").hidden = page !== "cuenta";
   $("clients-panel").hidden = page !== "clientes";
   $("catalog-panel").hidden = page !== "catalogo";
+  $("stock-panel").hidden = page !== "existencias";
+  if (page === "existencias") stock.show(); else stock.hide();
   if (page === "catalogo") catalog.show(); else catalog.hide();
   if (page === "clientes") clients.show(); else clients.hide();
   document.querySelectorAll("[data-nav]").forEach((item) => {
     if (item.dataset.nav === page) item.setAttribute("aria-current", "page"); else item.removeAttribute("aria-current");
   });
-  document.title = `${{ inicio: "Inicio", cuenta: "Mi cuenta", clientes: "Clientes", catalogo: "Catálogo" }[page]} · Phrenetic`;
+  document.title = `${{ inicio: "Inicio", cuenta: "Mi cuenta", clientes: "Clientes", catalogo: "Catálogo", existencias: "Existencias" }[page]} · Phrenetic`;
   closeMenu();
-  if (focus) requestAnimationFrame(() => $({ inicio: "home-title", cuenta: "account-title", clientes: "clients-title", catalogo: "catalog-title" }[page]).focus());
+  if (focus) requestAnimationFrame(() => $({ inicio: "home-title", cuenta: "account-title", clientes: "clients-title", catalogo: "catalog-title", existencias: "stock-title" }[page]).focus());
 }
 function displayUser(session) {
   const { user } = session;
@@ -106,11 +109,13 @@ async function refreshDashboard() {
   $("refresh-dashboard").disabled = false;
   $("home-panel").setAttribute("aria-busy", "false");
 }
+const stock = createStockView();
 const catalog = createCatalogView({ onChanged: () => void refreshDashboard() });
 const clients = createClientsView({ onChanged: () => void refreshDashboard() });
 onSessionChange((session, reason) => {
   clients.reset();
   catalog.reset();
+  stock.reset();
   if (!session) {
     dashboardGeneration += 1; dashboardRequest?.abort();
     closeMenu();

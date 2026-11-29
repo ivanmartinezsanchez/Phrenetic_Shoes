@@ -34,7 +34,8 @@ del servidor y no se duplica en el código de las pantallas.
 Clientes está disponible para administradores y operadores en #clientes.
 Permite consultar, crear, editar, desactivar y reactivar fichas mediante la API existente.
 Catálogo está disponible para todas las cuentas autenticadas, con gestión solo
-para personal. Existencias, Pedidos, CSV y recepción de WebSocket en pantalla
+para personal. Existencias permite consultar y modificar stock al personal.
+Pedidos, CSV y recepción de WebSocket en pantalla
 corresponden a los siguientes bloques de #39.
 
 ## Decisión técnica — 28 de noviembre de 2026
@@ -64,13 +65,14 @@ frontend/
   js/format.js     Presentación exacta de importes decimales como euros.
   js/clients.js    Listado, filtros, páginas y formularios de clientes.
   js/catalog.js    Modelos, variantes, filtros, páginas y formularios de catálogo.
+  js/stock.js      Consulta por SKU/ID, previsión, confirmación y cambios de stock.
   js/dialogs.js    Recorrido de teclado contenido en los diálogos.
 ```
 
 app/main.py monta exclusivamente frontend/ en /app y redirige la raíz.
 No publica la raíz del repositorio. Se prueban rutas, MIME, cabeceras y que
 .env, código Python y SQL no sean accesibles a través del montaje estático.
-Los enlaces usan #inicio, #cuenta, #clientes y #catalogo. Se reutilizan las rutas comerciales existentes.
+Los enlaces usan #inicio, #cuenta, #clientes, #catalogo y #existencias. Se reutilizan las rutas comerciales existentes.
 
 ## Llamadas a la API
 
@@ -277,7 +279,7 @@ de su tarjeta. Los importes se presentan y envían como texto decimal.
   Esta entrega reutiliza las bajas existentes: no añade reactivación de catálogo.
   Editar no reactiva. La reactivación de Clientes es una operación distinta.
 
-Las reposiciones y ajustes quedan para Existencias. La consulta de stock se
+Las reposiciones y ajustes están disponibles en Existencias. La consulta de stock se
 actualiza por API; la recepción automática de eventos en pantalla sigue pendiente.
 
 ### Errores, sesión y verificación
@@ -298,3 +300,68 @@ cinco anchos de pantalla y sesión cliente. Se simularon los fallos de red; las
 operaciones restantes usaron la base UUID exclusiva, eliminada al terminar.
 No se detectaron excepciones JavaScript. Se conserva el alcance de accesibilidad
 explicado arriba: estas comprobaciones no equivalen a una auditoría WCAG completa.
+
+## Bloque Existencias de #39
+
+La pantalla /app/#existencias está reservada a administradores y operadores.
+Las cuentas cliente no tienen el enlace y una navegación forzada vuelve a Inicio;
+la API mantiene sus controles de permisos independientemente de la pantalla.
+
+### Consultar
+
+1. Entrar como personal y elegir Existencias.
+2. Elegir búsqueda por SKU o por ID de variante. Puede copiarse desde Catálogo.
+3. Introducir el dato y pulsar Consultar variante. El SKU se normaliza a mayúsculas;
+   un ID debe ser entero positivo dentro del rango BIGINT de PostgreSQL.
+4. Se consultan GET /variantes/sku/{sku} o GET /variantes/{id}, y después
+   GET /productos/{producto_id} para mostrar nombre y estado del modelo.
+5. Revisar SKU, talla, color, estado y unidades consultadas. Actualizar stock
+   recupera el valor actual. Los datos mostrados pueden cambiar por otras operaciones.
+
+### Reponer y ajustar
+
+- Reposición añade unidades: entero positivo hasta 2147483647.
+- Ajuste expresa una diferencia con signo, distinta de cero, entre -2147483647
+  y 2147483647. Si hay 5 unidades y se cuentan 3, introducir -2; no introducir 3.
+- La previsión debe quedar entre 0 y 2147483647. El navegador bloquea resultados
+  fuera de rango, pero el servidor vuelve a comprobarlo bajo bloqueo de fila.
+- Pulsar Revisar cambio vuelve a consultar el stock y abre una confirmación con
+  SKU, cantidad y resultado previsto. Cancelar o Escape no registra el cambio.
+- Confirmar envía POST /variantes/{id}/reposiciones o /ajustes con un único campo
+  JSON: cantidad. La confirmación muestra el stock devuelto por el servidor y
+  vacía la cantidad para evitar repetirla por accidente.
+- También se puede corregir stock de registros inactivos. No se reactiva el modelo
+  ni la variante, no se cambian precios y se conservan pedidos anteriores.
+
+La API reutilizada bloquea la fila con SELECT FOR UPDATE, calcula sobre el stock
+vigente y confirma la transacción. Si otra operación cambia el stock entre la
+previsión y la confirmación, el resultado puede variar o producir un conflicto 409.
+La pantalla exige cerrar la confirmación y recalcular antes de otro intento.
+
+### Respuestas perdidas y límites
+
+Cada envío válido vuelve a aplicar su cantidad: estas operaciones no son
+idempotentes. Mientras se guarda se bloquea el doble clic. No hay reintentos
+automáticos. Si falla la conexión o el servidor devuelve un resultado incierto,
+se deshabilita confirmar y se pide cerrar y consultar de nuevo el stock.
+No repetir automáticamente tras recuperar la conexión. Como todavía no hay
+historial de movimientos ni claves de idempotencia, el stock actual puede no
+permitir atribuir un cambio cuando otras personas han realizado operaciones.
+
+Cambiar de pantalla o cerrar sesión cancela las solicitudes del navegador;
+esto no revierte una escritura que el servidor ya haya recibido. Las respuestas
+antiguas no restauran fichas ni sesiones anteriores. Los nombres se muestran
+como texto. Los eventos automáticos de stock en pantalla quedan para otro bloque.
+
+### Comprobaciones
+
+Se ejecutaron 19 escenarios de navegador contra PostgreSQL temporal: búsquedas
+por SKU/ID, cancelación, reposición, ajustes de ambos signos, cero/decimales,
+reposición negativa, resultado negativo o superior al máximo, conflicto concurrente,
+respuesta perdida después de guardar, doble clic, stock de variante inactiva,
+IDs inválidos e inexistentes, fallo de lectura, cinco tamaños/teclado, operador
+y cliente con navegación forzada. Cero excepciones JavaScript. Los fallos de red
+se simularon y el conflicto se provocó con una escritura concurrente real.
+Las bases UUID de ambos recorridos se eliminaron; no se escribieron esos datos
+en phrenetic_dev. La suite completa pasó con sustitutos de Redis: 1022 pruebas
+superadas y una omitida exclusiva de Redis real.

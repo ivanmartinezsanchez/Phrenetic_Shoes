@@ -172,4 +172,4 @@ Abrir http://127.0.0.1:8011/app/ e iniciar sesión. Seleccionar Catálogo.
 Las cuentas cliente solo consultan disponibilidad; administradores y operadores
 pueden gestionar modelos y variantes. Consultar [el recorrido de Catálogo](interfaz.md#bloque-catálogo-de-39)
 para campos, filtros, reglas de SKU, confirmación de bajas y tratamiento de errores.
-Las reposiciones y ajustes de stock en pantalla corresponden al siguiente bloque.
+Las reposiciones y ajustes están disponibles en la pantalla Existencias para el personal.
