@@ -1,6 +1,6 @@
 # Zapatería Phrenetic
 
-Proyecto individual de **Iván Martínez Sánchez** para el Bootcamp de Inteligencia Artificial.
+Proyecto individual de **Iván Martínez Sánchez** inspirado en proyecto grupal del Bootcamp de Inteligencia Artificial.
 
 API de clientes, catálogo, variantes por talla y color, pedidos y existencias.
 El punto de partida incluye esquema SQL, ejemplos, pruebas de restricciones y diagrama.
