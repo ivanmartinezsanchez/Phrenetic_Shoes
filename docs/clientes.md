@@ -190,3 +190,29 @@ python -m pytest app/tests -q
 
 Las pruebas preparan clientes y pedidos ficticios en phrenetic_test y revierten
 sus registros al terminar.
+
+## Gestionar desde la interfaz web
+
+Con la API en el puerto 8011, abrir http://127.0.0.1:8011/app/#clientes e
+iniciar sesión con una cuenta admin u operador. Seleccionar Clientes si el
+acceso devuelve primero a Inicio. Las cuentas cliente no tienen esta opción.
+
+El listado permite filtrar estado y paginar. Nuevo cliente pide nombre y correo;
+el teléfono puede dejarse vacío. Editar carga la ficha actual antes de guardar.
+Un correo duplicado muestra un aviso sin sobrescribir la otra ficha.
+Desactivar requiere confirmación y conserva los pedidos y la ficha histórica.
+Si existe una cuenta vinculada, la desactivación impide su acceso. Las fichas inactivas muestran Reactivar, con confirmación previa. Ver [la guía de interfaz](interfaz.md) para
+los mensajes de red, el alcance y las comprobaciones del bloque.
+
+Reactivación: el personal puede pulsar Reactivar en una ficha inactiva y confirmar.
+Se envía POST /clientes/{id}/reactivar; conserva datos e historial y no habilita
+una cuenta de usuario desactivada por separado. Con filtro de inactivos, la ficha
+reactivada deja de aparecer; cambiar a Activos o Todos para consultarla.
+
+## Reactivar un cliente
+
+POST /clientes/{cliente_id}/reactivar está reservado a administradores y operadores.
+Devuelve 200 con activo=true; repetirlo mantiene el mismo cliente. Un ID inexistente
+produce 404 y un ID inválido, 422. No requiere cuerpo JSON ni cambios de esquema.
+La operación conserva nombre, correo, teléfono, pedidos y stock. Una cuenta
+vinculada recupera acceso si sigue habilitada; no modifica usuarios.activo.

@@ -9,6 +9,7 @@ from app.schemas.cliente import ClienteCreate, ClientePage, ClienteRead
 from app.services.clientes import (
     create_client,
     deactivate_client,
+    reactivate_client,
     get_client,
     list_clients,
     update_client,
@@ -105,3 +106,21 @@ def disable_client(
     session: Annotated[Session, Depends(get_db)],
 ) -> Cliente:
     return deactivate_client(session, cliente_id)
+
+
+@router.post(
+    "/{cliente_id}/reactivar",
+    response_model=ClienteRead,
+    summary="Reactivar un cliente",
+    description=(
+        "Restablece activo=true conservando sus datos y pedidos. "
+        "Repetir la operación devuelve el cliente ya activo. "
+        "Una cuenta vinculada podrá acceder si también sigue habilitada."
+    ),
+    responses={404: {"description": "El cliente no existe."}},
+)
+def enable_client(
+    cliente_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    session: Annotated[Session, Depends(get_db)],
+) -> Cliente:
+    return reactivate_client(session, cliente_id)

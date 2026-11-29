@@ -60,3 +60,12 @@ def deactivate_client(session: Session, client_id: int) -> Cliente:
         session.commit()
         logger.info("Cliente desactivado")
     return client
+
+
+def reactivate_client(session: Session, client_id: int) -> Cliente:
+    client = get_client(session, client_id)
+    if not client.activo:
+        client.activo = True
+        session.commit()
+        logger.info("Cliente reactivado")
+    return client
