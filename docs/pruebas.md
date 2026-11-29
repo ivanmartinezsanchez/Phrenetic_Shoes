@@ -349,3 +349,17 @@ Verificación final desde la carpeta Phrenetic_Shoes con entorno Python 3.12.10
 recreado y las versiones de requirements.txt: 1050 pruebas superadas con
 PostgreSQL y Redis reales. pip check, sintaxis JavaScript y diff correctos.
 Los ejecutables pytest y uvicorn funcionan desde la nueva ruta.
+
+
+## Reintentos persistentes de correo (#41)
+
+1103 pruebas superadas con PostgreSQL y Redis reales, sin omisiones.
+58 casos de correo, reintentos y evolución del esquema verifican calendario,
+contenido y clave constantes, reserva vigente o vencida, recuperación después
+de cerrar la sesión de base de datos, trabajador antiguo frente a nuevo,
+429/5xx/timeout, cuotas, intentos agotados y ventana de 23 horas. El trigger
+rechaza cambios del mensaje y ampliaciones de la ventana. La migración de casos
+inciertos anteriores conserva mensajes y pedidos y exige revisión.
+El modo --watch se comprueba con envíos y pausas simulados, incluido Ctrl+C.
+No se enviaron correos reales en este bloque. pip check y diff correctos.
+Ver [operación y límites](integracion-externa.md#calendario-y-recuperación-41).

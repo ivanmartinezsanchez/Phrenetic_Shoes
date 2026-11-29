@@ -1,4 +1,4 @@
-# Correos de pedidos — integración externa (#40)
+# Correos de pedidos — integración externa (#40 y #41)
 
 ## Qué hace esta entrega
 
@@ -80,6 +80,17 @@ python -m app.deliver_notifications
 python -m app.deliver_notifications --send --limit 1
 ```
 
+Para procesar continuamente los avisos y sus reintentos vencidos:
+
+```bash
+python -m app.deliver_notifications --send --watch --limit 1
+```
+
+Este comando sí puede enviar correos reales al destinatario de pruebas. Parar
+con Ctrl+C. No se instala un servicio ni se arranca este proceso automáticamente.
+Sin él, se puede ejecutar periódicamente la pasada única con `--send`; el
+calendario se conserva entre ejecuciones. `--watch` sin `--send` es rechazado.
+
 Registrar un pedido desde la interfaz genera el aviso si la función está
 activada. Para una demostración, usar datos ficticios de una base aislada:
 crear pedidos en desarrollo sí afecta a su stock. El comando no se ejecuta
@@ -90,7 +101,8 @@ En pgAdmin se pueden revisar estados sin mostrar destinatarios ni contenido:
 
 ```sql
 SELECT id, pedido_id, tipo, estado, intentos, fecha_creacion,
-       fecha_intento, proveedor_id, error_codigo
+       fecha_intento, proximo_intento, fecha_limite, reserva_hasta,
+       resultado_incierto, proveedor_id, error_codigo
 FROM notificaciones
 ORDER BY fecha_creacion DESC;
 ```
@@ -103,25 +115,95 @@ ORDER BY fecha_creacion DESC;
 | enviando | Reclamado antes de contactar con el proveedor |
 | aceptada | Resend devolvió un identificador válido; no acredita por sí solo recepción en el buzón |
 | fallida | Rechazo, cuota o destino distinto del autorizado |
-| incierta | Timeout, error de servidor o respuesta incompleta: puede haberse enviado |
+| reintento | Fallo temporal, espera hasta proximo_intento |
+| agotada | Alcanzado el máximo; requiere revisión y no se reenvía |
+| revision | Ventana vencida, legado incierto u otro caso que exige revisar el proveedor |
+| incierta | Estado legado; la migración 007 lo convierte en revision |
 
-El proceso reclama una fila con bloqueo y `SKIP LOCKED`, guarda `enviando` y
-el intento antes de contactar con Resend. Otro proceso no vuelve a reclamarla.
-Cada mensaje lleva su propia clave de idempotencia y un contenido congelado.
+El proceso reclama una fila con bloqueo y `SKIP LOCKED` y guarda el intento
+antes de contactar con Resend. Cada reclamación tiene un token y una reserva
+temporal: no es una credencial del proveedor. Si otro proceso recupera la
+reserva, el resultado antiguo no puede sobrescribir al nuevo propietario.
+Se comprueba la reserva otra vez antes de salir a la red.
+
+El contenido, identificador, pedido y tipo son inmutables mediante un trigger de
+PostgreSQL. Una vez iniciado el envío, tampoco se puede ampliar su ventana.
 Cambiar el destinatario configurado bloquea avisos anteriores dirigidos a otra
-dirección, en lugar de redirigirlos o enviar a un destino no autorizado.
+dirección; nunca los redirige. `aceptada` evita volver a enviar, pero no es una
+confirmación de recepción en el buzón. `resultado_incierto=true` indica que puede
+haber llegado un correo aunque no haya una respuesta confirmada localmente.
 
-Todavía no hay reintentos ni recuperación automática. Una caída después de
-reclamar puede dejar `enviando`; un fallo después de enviar y antes de guardar
-el resultado exige revisión. No cambiar esos estados a pendiente a mano.
-La #41 implementará planificación y recuperación acotadas. Resend conserva
-las claves de idempotencia durante 24 horas: no es garantía de ausencia de
-duplicados fuera de esa ventana. Véase [idempotencia oficial](https://resend.com/docs/dashboard/emails/idempotency-keys).
+## Calendario y recuperación (#41)
+
+La política elegida usa PostgreSQL, sin añadir Celery ni otro broker. Es una
+continuación de la outbox existente y permite un proceso CLI o un contenedor
+separado. Una cola externa se reconsideraría al aumentar considerablemente el
+volumen o necesitar más tipos de trabajos; ahora añadiría configuración y
+mantenimiento sin resolver por sí sola los duplicados en el proveedor.
+
+Valores por defecto, configurables sin publicar secretos:
+
+```dotenv
+NOTIFICATIONS_MAX_ATTEMPTS=4
+NOTIFICATIONS_RETRY_BASE_SECONDS=60
+NOTIFICATIONS_LEASE_SECONDS=120
+NOTIFICATIONS_POLL_SECONDS=5
+```
+
+Son cuatro intentos **incluido el primero**, no cuatro reintentos adicionales.
+Las esperas son aproximadamente 60, 120 y 240 segundos, con una pequeña variación
+estable por aviso para evitar que todos salgan a la vez. Nunca se reenvía antes
+de `proximo_intento`. El header `Retry-After`, cuando expresa segundos, puede
+alargar la espera. Si esa espera no cabe en la ventana segura, pasa a revisión.
+
+| Resultado | Decisión |
+|---|---|
+| Timeout/red, 408, 5xx o éxito sin ID válido | Posible resultado incierto; reintento con la misma clave y cuerpo |
+| 429 de ritmo de peticiones | Reintento respetando espera |
+| 409 concurrent_idempotent_requests | Reintento con la misma clave |
+| 429 daily_quota_exceeded/monthly_quota_exceeded | fallida; no se contrata un plan ni se reintenta continuamente |
+| Otros 4xx, conflicto de contenido o destino no autorizado | fallida, o revision si hubo un resultado previo incierto |
+| Reserva vencida | Recuperar con la misma clave, solo si quedan intentos y ventana |
+| Intentos agotados o ventana vencida | Estado terminal, sin reenvío automático |
+
+Los avisos conservan los intentos, la próxima fecha, el primer intento y el
+límite en la base. Reiniciar el proceso no reinicia esos contadores. Los
+enviando/incierta de la versión anterior se convierten conservadoramente a
+revision al migrar; no se reenvían automáticamente.
+
+La ventana de esta aplicación es de **23 horas desde la primera reclamación**,
+con margen para la reserva antes del límite. Resend retiene la idempotencia 24
+horas. No se promete entrega exactamente una vez de forma ilimitada: deben
+mantenerse relojes fiables, y una suspensión extrema de un proceso después de
+la última comprobación sigue siendo un límite de una API con deduplicación
+temporal. Antes de recuperar manualmente un caso terminal, revisar el mensaje
+en Resend y detener procesos antiguos. No cambiar ID, payload ni estado a mano
+para forzar un reenvío.
+
+Fuentes verificadas el 29 de noviembre de 2026:
+[idempotencia](https://resend.com/docs/dashboard/emails/idempotency-keys),
+[errores](https://resend.com/docs/api-reference/errors) y
+[límites y Retry-After](https://resend.com/docs/api-reference/rate-limit).
+
+### Aplicar la ampliación
+
+Detener los trabajadores de correo. Ejecutar una sola vez
+`database/007_reintentos_notificaciones.sql` en desarrollo después de 006 y
+actualizar el código antes de arrancar trabajadores nuevos. Es una transacción
+aditiva sobre la tabla técnica: conserva pedidos, clientes, importes y stock.
+No ejecutar trabajadores de la versión anterior después de aplicar 007.
+La API sigue sin crear ni migrar tablas al arrancar.
+
+Para tests, `python -m app.db.prepare_tests` añade 007 cuando falta. El modelo
+SQLAlchemy incluye las nuevas columnas y restricciones. Los dos scripts siguen
+separados para poder instalar desde cero o ampliar una base existente.
 
 ## Archivos y lectura del código
 
 - `database/006_notificaciones.sql`: crea la tabla técnica de avisos. La clave
   única por pedido y tipo impide guardar dos avisos del mismo evento.
+- `database/007_reintentos_notificaciones.sql`: añade calendario, reservas,
+  estados terminales y protección del mensaje mediante trigger.
 - `app/modelos/notificacion.py`: mapea la tabla con SQLAlchemy; el contenido del
   mensaje queda en JSONB. Contiene datos de contacto y debe tratarse como dato
   privado, también en copias de seguridad. No se expone por Swagger.
@@ -132,7 +214,7 @@ duplicados fuera de esa ventana. Véase [idempotencia oficial](https://resend.co
 - `app/services/pedidos.py`: llama al registro del aviso antes de los commits de
   alta y cancelación, junto con los cambios de stock.
 - `app/deliver_notifications.py`: comando de consulta por defecto y envío con
-  `--send`, límite de 1 a 20 mensajes por ejecución.
+  `--send`, límite de 1 a 20 por pasada y seguimiento opcional con `--watch`.
 - `app/db/prepare_tests.py`: añade la tabla solo al preparar la base de pruebas.
 - `app/tests/test_notifications.py`: prueba transacciones, contenido histórico,
   destinos, permisos de configuración, respuesta del proveedor, timeout y errores.
@@ -153,10 +235,35 @@ La base temporal se eliminó y se comprobó su ausencia. No demuestra que todos
 los proveedores o buzones futuros acepten mensajes.
 
 No publicar el destinatario personal ni la clave en evidencias del repositorio.
-La #41 continúa pendiente.
+No se usan webhooks en esta entrega; la aceptación se obtiene por la respuesta
+de la API y los resultados inciertos se revisan en el panel del proveedor.
 
-Resultado final: **1077 pruebas superadas** con PostgreSQL y Redis reales,
+Resultado del bloque #40: **1077 pruebas superadas** con PostgreSQL y Redis reales,
 sin casos omitidos. Los 32 casos de notificaciones y evolución de esquema
 pasaron, incluyendo dos trabajadores concurrentes en una base UUID aislada.
 `pip check` y `git diff --check` correctos. La consulta del comando en
 desarrollo mostró cero avisos pendientes sin enviar ningún mensaje.
+
+
+## Ejemplo para entender un reintento
+
+1. Se registra un pedido y se guarda su aviso como pendiente con cero intentos.
+2. El trabajador toma el aviso, genera una reserva y guarda el intento número 1.
+3. Resend devuelve 503. El pedido no cambia: el aviso pasa a reintento con una
+   próxima fecha aproximadamente 60 segundos después.
+4. Antes de esa fecha, ejecutar el comando no vuelve a enviarlo. Si se reinicia
+   el proceso, la fecha y el contador siguen en PostgreSQL.
+5. Al vencer la espera, un trabajador lo reclama con otra reserva, pero conserva
+   la misma clave de idempotencia y el mismo cuerpo. Si se acepta, queda aceptada.
+6. Si un trabajador antiguo devuelve un resultado tarde, su token ya no coincide
+   con la reserva actual y no puede sobrescribir el resultado del nuevo.
+7. Tras cuatro intentos, o al salir de la ventana segura, se deja de enviar y se
+   requiere revisar el caso. Un resultado incierto puede significar que llegó.
+
+Verificación del bloque #41: **1103 pruebas superadas** con PostgreSQL y Redis
+reales. Los 58 casos de correo, reintentos y evolución del esquema incluyen
+reinicios, dos procesos concurrentes, resultados tardíos, cuota, Retry-After,
+límite de intentos, ventana y protección SQL del contenido. `pip check` y
+`git diff --check` correctos. No se enviaron correos reales adicionales.
+La migración 007 está aplicada localmente a desarrollo y pruebas; la consulta de
+estados mostró cero avisos en desarrollo. No hay trabajador continuo arrancado.

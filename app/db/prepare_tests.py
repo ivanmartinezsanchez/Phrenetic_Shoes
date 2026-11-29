@@ -99,6 +99,13 @@ def _prepare_schema(connection: psycopg.Connection) -> None:
     if "notificaciones" not in tables:
         connection.execute((folder / "006_notificaciones.sql").read_text(encoding="utf-8"), prepare=False)
 
+    retry_column = connection.execute(
+        "SELECT 1 FROM information_schema.columns WHERE table_schema='public' "
+        "AND table_name='notificaciones' AND column_name='proximo_intento'"
+    ).fetchone()
+    if retry_column is None:
+        connection.execute((folder / "007_reintentos_notificaciones.sql").read_text(encoding="utf-8"), prepare=False)
+
     # Actualización repetible del mapa SKU y del nombre del modelo.
     connection.execute((folder / "005_cristianvarela.sql").read_text(encoding="utf-8"), prepare=False)
 

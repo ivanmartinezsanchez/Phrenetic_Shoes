@@ -218,3 +218,13 @@ al volver a ejecutar la consulta de productos.
 sin modificar datos comerciales. Ejecutar una sola vez en desarrollo antes de
 activar avisos. La preparación de tests la incorpora en `phrenetic_test`.
 La API no crea tablas al arrancar. Véase [la guía](../docs/integracion-externa.md).
+
+
+### Reintentos y recuperación
+
+`007_reintentos_notificaciones.sql` amplía `notificaciones` con calendario,
+reserva temporal, ventana e inmutabilidad del mensaje. Ejecutar una sola vez
+después de 006, con trabajadores detenidos. No modifica datos comerciales.
+Los casos inciertos anteriores pasan a revisión sin reenvío. La preparación de
+tests añade esta actualización cuando falta. No usar trabajadores antiguos tras
+la ampliación. Detalle y comandos en [la guía](../docs/integracion-externa.md).

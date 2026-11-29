@@ -143,6 +143,10 @@ class NotificationSettings(BaseSettings):
     NOTIFICATIONS_TEST_TO: str = ""
     RESEND_API_KEY: SecretStr = SecretStr("")
     NOTIFICATIONS_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=10, allow_inf_nan=False)
+    NOTIFICATIONS_MAX_ATTEMPTS: int = Field(default=4, ge=1, le=8)
+    NOTIFICATIONS_RETRY_BASE_SECONDS: int = Field(default=60, ge=10, le=3600)
+    NOTIFICATIONS_LEASE_SECONDS: int = Field(default=120, ge=60, le=600)
+    NOTIFICATIONS_POLL_SECONDS: int = Field(default=5, ge=1, le=60)
 
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True,
@@ -169,4 +173,6 @@ class NotificationSettings(BaseSettings):
     def require_test_recipient(self):
         if self.NOTIFICATIONS_ENABLED and not self.NOTIFICATIONS_TEST_TO:
             raise ValueError("Configura el destinatario de pruebas antes de activar los avisos")
+        if self.NOTIFICATIONS_LEASE_SECONDS < 4 * self.NOTIFICATIONS_TIMEOUT_SECONDS + 10:
+            raise ValueError("La reserva debe superar el presupuesto de timeout de la petición")
         return self
