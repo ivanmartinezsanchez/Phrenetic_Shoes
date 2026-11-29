@@ -98,8 +98,8 @@ def test_delivery_claim_and_provider_contract(db_session,order_inputs,notify_ena
     assert len(calls)==1
 
 
-@pytest.mark.parametrize('status,state,code',[(400,'fallida','rechazo_proveedor'),(401,'fallida','rechazo_proveedor'),(403,'fallida','rechazo_proveedor'),(429,'fallida','limite_proveedor'),(500,'incierta','proveedor_resultado_incierto'),(503,'incierta','proveedor_resultado_incierto'),(302,'fallida','rechazo_proveedor')])
-def test_external_failure_does_not_reverse_order_or_retry(db_session,order_inputs,notify_enabled,status,state,code,caplog):
+@pytest.mark.parametrize('status,state,code',[(400,'fallida','rechazo_proveedor'),(401,'fallida','rechazo_proveedor'),(403,'fallida','rechazo_proveedor'),(429,'reintento','limite_proveedor'),(500,'reintento','proveedor_resultado_incierto'),(503,'reintento','proveedor_resultado_incierto'),(302,'fallida','rechazo_proveedor')])
+def test_external_failure_preserves_order_and_does_not_retry_before_due(db_session,order_inputs,notify_enabled,status,state,code,caplog):
     order=create_order(db_session,order_inputs[0]);notice=one_notice(db_session)
     transport=httpx.MockTransport(lambda r:httpx.Response(status,json={'error':FAKE_KEY}))
     assert module.deliver_one(db_session,notify_enabled,transport=transport)
@@ -109,11 +109,11 @@ def test_external_failure_does_not_reverse_order_or_retry(db_session,order_input
     assert FAKE_KEY not in caplog.text and 'buzon.pruebas@example.com' not in caplog.text
 
 
-def test_timeout_has_uncertain_result_no_automatic_resend(db_session,order_inputs,notify_enabled):
+def test_timeout_schedules_retry_without_immediate_resend(db_session,order_inputs,notify_enabled):
     create_order(db_session,order_inputs[0]);notice=one_notice(db_session)
     def timeout(request):raise httpx.ReadTimeout('contenido privado',request=request)
     assert module.deliver_one(db_session,notify_enabled,transport=httpx.MockTransport(timeout))
-    assert notice.estado=='incierta' and notice.error_codigo=='red_resultado_incierto'
+    assert notice.estado=='reintento' and notice.resultado_incierto and notice.error_codigo=='red_resultado_incierto'
     assert not module.deliver_one(db_session,notify_enabled,transport=httpx.MockTransport(timeout))
 
 
@@ -121,7 +121,7 @@ def test_timeout_has_uncertain_result_no_automatic_resend(db_session,order_input
 def test_invalid_success_is_uncertain(db_session,order_inputs,notify_enabled,response):
     create_order(db_session,order_inputs[0]);notice=one_notice(db_session)
     module.deliver_one(db_session,notify_enabled,transport=httpx.MockTransport(lambda r:httpx.Response(200,json=response)))
-    assert notice.estado=='incierta' and notice.proveedor_id is None
+    assert notice.estado=='reintento' and notice.resultado_incierto and notice.proveedor_id is None
 
 
 def test_changed_recipient_blocks_old_notice(db_session,order_inputs,notify_enabled,monkeypatch):
