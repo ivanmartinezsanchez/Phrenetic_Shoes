@@ -94,7 +94,8 @@ La primera versión incluye Acceso, Inicio con cifras y pedidos recientes, y
 Mi cuenta. El bloque Clientes de #39 permite al personal consultar, crear, editar
 y desactivar o reactivar fichas. Catálogo permite consultar modelos y variantes con
 filtros y páginas, y al personal crear, editar modelos y desactivar registros.
-Existencias y Pedidos siguen pendientes en la interfaz.
+Existencias permite buscar variantes por SKU o ID y registrar reposiciones y
+ajustes con confirmación. Pedidos sigue pendiente en la interfaz.
 
 Se adapta a ordenador y móvil, sin instalar dependencias de frontend ni otro
 servidor. La sesión se mantiene solo en memoria: recargar o caducar requiere

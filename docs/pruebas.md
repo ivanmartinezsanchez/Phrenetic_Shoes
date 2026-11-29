@@ -264,3 +264,23 @@ usar datos de prueba teniendo en cuenta que la aplicación normal sí los guarda
 en la base configurada. No desactivar modelos reales solo para comprobar el botón:
 esta entrega no incorpora reactivación de catálogo. Probar también una cuenta
 cliente para revisar que no aparecen controles de personal.
+
+## Existencias en la interfaz — tercer bloque de #39
+
+Suite completa local: 1022 pruebas superadas y una omitida, con los sustitutos
+Redis de las fixtures. No se ejecutó el caso exclusivo de Redis real. Las 181
+pruebas iniciales de frontend, variantes y concurrencia pasaron. pip check no
+encontró conflictos y pasaron la sintaxis JavaScript y git diff --check.
+
+Se completaron 19 escenarios de Chromium con una API real, cuentas ficticias y
+PostgreSQL UUID aislado. Se comprobó especialmente que una escritura confirmada
+por PostgreSQL, cuya respuesta se pierde, no se repite automáticamente. El caso
+concurrente provoca un 409 real entre la revisión y el envío. La simulación del
+corte de red no equivale a una prueba de infraestructura de red de producción.
+
+Las bases temporales se eliminaron. Las comprobaciones no tocaron datos de phrenetic_dev.
+
+Para revisar manualmente sin escribir: iniciar sesión como personal, buscar un
+SKU desde Catálogo, consultar el stock, introducir una cantidad, pulsar Revisar
+cambio y Cancelar. Confirmar sí modifica la base configurada: hacerlo únicamente
+con una operación que se quiera guardar. Ver [Existencias](interfaz.md#bloque-existencias-de-39).
