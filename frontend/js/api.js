@@ -2,7 +2,7 @@ export class ApiError extends Error {
   constructor(message, status = 0, uncertain = false) { super(message); this.name = "ApiError"; this.status = status; this.uncertain = uncertain; }
 }
 
-export async function request(path, { token, body, json, method = "GET", signal } = {}) {
+export async function request(path, { token, body, json, method = "GET", signal, responseType = "json" } = {}) {
   if (!path.startsWith("/") || path.startsWith("//")) throw new ApiError("Dirección de solicitud no válida.");
   const mutation = !["GET", "HEAD"].includes(method.toUpperCase());
   const controller = new AbortController();
@@ -11,7 +11,7 @@ export async function request(path, { token, body, json, method = "GET", signal 
   signal?.addEventListener("abort", abort, { once: true });
   const timeout = setTimeout(abort, 8000);
   try {
-    const headers = { Accept: "application/json" };
+    const headers = { Accept: responseType === "blob" ? "text/csv" : "application/json" };
     if (json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(json); }
     if (token) headers.Authorization = `Bearer ${token}`;
     const response = await fetch(path, { method, headers, body, signal: controller.signal,
@@ -29,7 +29,7 @@ export async function request(path, { token, body, json, method = "GET", signal 
       if (response.status === 422) throw new ApiError("Revisa los datos e inténtalo de nuevo.", 422);
       throw new ApiError("No hemos podido completar la solicitud. Inténtalo de nuevo.", response.status, mutation && response.status >= 500);
     }
-    return await response.json();
+    return responseType === "blob" ? await response.blob() : await response.json();
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (signal?.aborted) throw new DOMException("Operación cancelada", "AbortError");
