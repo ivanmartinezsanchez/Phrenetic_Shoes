@@ -245,3 +245,22 @@ filtro de activos, IDs inválidos e inexistentes, permisos y recuperación de
 acceso vinculado sin habilitar una cuenta de usuario desactivada por separado.
 El recorrido documentado de Swagger incluye la nueva operación (27 en total).
 La interacción visual del nuevo botón queda pendiente de revisión manual.
+
+## Catálogo en la interfaz — segundo bloque de #39
+
+Regresión local: 1021 pruebas superadas y una omitida. Se utilizaron los sustitutos
+de Redis de las fixtures; no se ejecutó el caso exclusivo de Redis real.
+Las 297 pruebas iniciales de frontend, modelos y variantes también pasaron.
+pip check no encontró conflictos; la sintaxis JavaScript y git diff --check pasaron.
+
+Se ejecutaron 18 escenarios en Chromium contra una API y una base PostgreSQL UUID
+exclusivas, con cuentas ficticias y caché/eventos desactivados en ese servidor.
+La base temporal se eliminó al terminar. phrenetic_dev no recibió esas escrituras.
+El detalle está en [la guía de interfaz](interfaz.md#bloque-catálogo-de-39).
+
+Revisión manual: entrar como personal, abrir Catálogo, filtrar por talla/color,
+limpiar, cambiar página y abrir/cancelar un formulario. Para escribir manualmente,
+usar datos de prueba teniendo en cuenta que la aplicación normal sí los guarda
+en la base configurada. No desactivar modelos reales solo para comprobar el botón:
+esta entrega no incorpora reactivación de catálogo. Probar también una cuenta
+cliente para revisar que no aparecen controles de personal.

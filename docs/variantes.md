@@ -198,3 +198,11 @@ La prueba concurrente necesita datos confirmados para que ambas conexiones pueda
 verlos. Por eso crea registros temporales en phrenetic_test, verifica el destino
 antes de escribir y elimina únicamente sus propios IDs al finalizar. El resto de
 pruebas mantiene el aislamiento mediante rollback. No se limpia phrenetic_dev.
+
+## Desde la interfaz web
+
+Abrir http://127.0.0.1:8011/app/ e iniciar sesión. Seleccionar Catálogo.
+Las cuentas cliente solo consultan disponibilidad; administradores y operadores
+pueden gestionar modelos y variantes. Consultar [el recorrido de Catálogo](interfaz.md#bloque-catálogo-de-39)
+para campos, filtros, reglas de SKU, confirmación de bajas y tratamiento de errores.
+Las reposiciones y ajustes de stock en pantalla corresponden al siguiente bloque.

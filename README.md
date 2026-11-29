@@ -92,7 +92,9 @@ Abrir http://127.0.0.1:8011/app/ con la API arrancada. La raíz también redirig
 al acceso. Iniciar sesión con el correo y contraseña de una cuenta Phrenetic.
 La primera versión incluye Acceso, Inicio con cifras y pedidos recientes, y
 Mi cuenta. El bloque Clientes de #39 permite al personal consultar, crear, editar
-y desactivar fichas. Catálogo, Existencias y Pedidos siguen pendientes en la interfaz.
+y desactivar o reactivar fichas. Catálogo permite consultar modelos y variantes con
+filtros y páginas, y al personal crear, editar modelos y desactivar registros.
+Existencias y Pedidos siguen pendientes en la interfaz.
 
 Se adapta a ordenador y móvil, sin instalar dependencias de frontend ni otro
 servidor. La sesión se mantiene solo en memoria: recargar o caducar requiere
