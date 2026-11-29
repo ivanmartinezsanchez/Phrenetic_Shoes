@@ -35,8 +35,8 @@ Clientes está disponible para administradores y operadores en #clientes.
 Permite consultar, crear, editar, desactivar y reactivar fichas mediante la API existente.
 Catálogo está disponible para todas las cuentas autenticadas, con gestión solo
 para personal. Existencias permite consultar y modificar stock al personal.
-Pedidos, CSV y recepción de WebSocket en pantalla
-corresponden a los siguientes bloques de #39.
+Pedidos y CSV están disponibles según permisos. La recepción de WebSocket
+en pantalla corresponde al siguiente bloque de #39.
 
 ## Decisión técnica — 28 de noviembre de 2026
 
@@ -66,13 +66,14 @@ frontend/
   js/clients.js    Listado, filtros, páginas y formularios de clientes.
   js/catalog.js    Modelos, variantes, filtros, páginas y formularios de catálogo.
   js/stock.js      Consulta por SKU/ID, previsión, confirmación y cambios de stock.
+  js/orders.js     Listado, filtros, detalle, borrador, estados y CSV de pedidos.
   js/dialogs.js    Recorrido de teclado contenido en los diálogos.
 ```
 
 app/main.py monta exclusivamente frontend/ en /app y redirige la raíz.
 No publica la raíz del repositorio. Se prueban rutas, MIME, cabeceras y que
 .env, código Python y SQL no sean accesibles a través del montaje estático.
-Los enlaces usan #inicio, #cuenta, #clientes, #catalogo y #existencias. Se reutilizan las rutas comerciales existentes.
+Los enlaces usan #inicio, #cuenta, #clientes, #catalogo, #existencias y #pedidos. Se reutilizan las rutas comerciales existentes.
 
 ## Llamadas a la API
 
@@ -365,3 +366,95 @@ se simularon y el conflicto se provocó con una escritura concurrente real.
 Las bases UUID de ambos recorridos se eliminaron; no se escribieron esos datos
 en phrenetic_dev. La suite completa pasó con sustitutos de Redis: 1022 pruebas
 superadas y una omitida exclusiva de Redis real.
+
+## Bloque Pedidos de #39
+
+Abrir /app/, identificarse y seleccionar Pedidos. Todas las cuentas pueden
+consultar, crear y exportar dentro de su ámbito. Las cuentas cliente usan su
+cliente_id autenticado y solo ven sus pedidos. Completar y cancelar requiere
+admin u operador, tanto en la interfaz como en la API.
+
+### Listado, filtros, detalle y CSV
+
+Los pedidos se ordenan por fecha e ID descendentes. Elegir 10, 20 o 50 por página.
+El personal puede filtrar por ID de cliente; todas las cuentas, por estado y
+fechas. Las fechas del formulario se interpretan en la zona local del navegador
+y se convierten a ISO UTC antes de enviarse. Los extremos incluyen la hora
+indicada; Hasta a las 00:00 no incluye el resto de ese día. Se rechaza un rango
+invertido. Pulsar Aplicar filtros para actualizar; Limpiar filtros los restablece.
+
+Actualizar y Descargar CSV usan los filtros ya aplicados. Cambiar campos sin
+pulsar Aplicar no cambia su consulta. El CSV contiene todas las coincidencias,
+sin paginación, y se descarga autenticado mediante fetch y un objeto Blob;
+no se coloca el token en la URL. El archivo temporal del navegador se libera
+con URL.revokeObjectURL. La API protege frente a fórmulas en nombres exportados.
+
+Ver #ID o Consultar pedido por ID abre el detalle: cliente, fecha, estado,
+SKU, unidades, precio unitario histórico, subtotal y total en EUR con IVA incluido.
+La consulta respeta los permisos aunque se introduzca manualmente un ID ajeno.
+Un cliente recibe 404 para pedidos que no le pertenecen. Cambiar el precio actual
+del catálogo no modifica los importes históricos de pedidos anteriores.
+
+### Crear un pedido
+
+1. Pulsar Nuevo pedido. Como personal, copiar un ID desde Clientes y pulsar
+   Comprobar cliente; debe estar activo. Como cliente, se fija la ficha propia
+   automáticamente y no se consulta el listado privado de clientes.
+2. Copiar un SKU desde Catálogo, indicar unidades enteras positivas y pulsar
+   Añadir línea. Se consultan variante y modelo para estimar disponibilidad y precio.
+3. Repetir para otras variantes. Repetir el mismo SKU suma unidades en una sola
+   línea y revisa la cantidad agrupada. Quitar elimina esa línea del borrador.
+   Se admite un máximo de 1000 variantes y de 2147483647 unidades por variante,
+   sujeto al stock. Las cantidades cero, negativas o decimales se rechazan.
+4. Revisar subtotales y total estimado. Se calculan con céntimos enteros BigInt,
+   sin convertir precios a Number. Esta estimación puede cambiar antes de confirmar.
+5. Confirmar pedido envía solo cliente_id y lineas con variante_id y cantidad.
+   No se envían precios, descuentos ni totales. La API bloquea filas, valida
+   catálogo y cliente, toma los precios vigentes, crea pedido/detalles y descuenta
+   stock en una transacción. Un conflicto 409 no deja un pedido parcial.
+6. El aviso de éxito muestra el ID y total definitivo. Los filtros pueden
+   ocultar el nuevo pedido; usar su ID para abrir el detalle. El borrador se vacía.
+   Descartar borrador o Escape antes de guardar no crea pedido ni descuenta stock.
+
+No se incorpora edición de líneas de pedidos ya creados en este bloque.
+
+### Completar y cancelar
+
+El personal ve estas acciones únicamente en pedidos pendientes. Antes de abrir
+la confirmación se recupera el estado actual mediante GET /pedidos/{id}.
+Completar cambia a completado sin volver a descontar unidades. Cancelar cambia
+a cancelado y devuelve todas las unidades, conservando detalles e importes.
+La confirmación explica el efecto; Volver sin cambios no escribe. Si otra persona
+cambia el estado mientras se confirma, la API devuelve 409 y se exige actualizar.
+No se puede cancelar un completado ni repetir una transición terminada.
+
+### Sesión y fallos de conexión
+
+Los controles se bloquean durante consultas del borrador y escrituras para evitar
+peticiones duplicadas. No se reintentan escrituras automáticamente: cada POST
+válido de creación genera otro pedido. Si se pierde la respuesta, se deshabilita
+confirmar y se pide cerrar y consultar pedidos recientes o el estado actual antes
+de decidir repetir. Cerrar sesión o abortar no deshace una escritura ya recibida.
+
+Al cerrar sesión se retiran las filas y datos de los formularios; se cancelan
+lecturas, exportaciones y solicitudes del navegador. Las respuestas antiguas
+se descartan. Los nombres se insertan como texto. Los controles de interfaz no
+sustituyen autorización, validación ni transacciones de la API.
+
+### Comprobaciones y alcance
+
+Se completaron 25 comprobaciones de Chromium contra API real y PostgreSQL temporal:
+listado/páginas, filtros por estado y cliente, rango de fechas, CSV autenticado,
+borrador y agrupación, descarte, entradas inválidas, alta multivariante, descuento,
+precios históricos, confirmaciones, devolución de stock, completar sin descuento
+doble, conflicto de estado, respuesta perdida tras crear, error de listado,
+cinco tamaños/teclado, operador, cliente y aislamiento de pedidos, creación propia,
+CSV propio, conflicto de stock al confirmar sin pedido parcial, doble clic sin
+precios enviados, filtros aplicados frente a campos pendientes y fecha sin resultados.
+
+Las escrituras se ejecutaron en bases UUID exclusivas que se eliminaron al terminar.
+No se modificaron pedidos de phrenetic_dev. Los cortes de red se simularon y los
+conflictos se provocaron con operaciones reales. No se detectaron excepciones
+JavaScript en el recorrido principal. La suite local pasó con 1024 pruebas y una
+omitida de Redis real; se usaron los sustitutos previstos. La recepción de eventos
+WebSocket y reconexión en la interfaz siguen pendientes del siguiente bloque.

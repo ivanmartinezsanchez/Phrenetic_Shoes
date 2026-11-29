@@ -22,7 +22,7 @@ def test_frontend_entry_serves_login_without_changing_openapi(client):
 
 @pytest.mark.parametrize("path,mime", [
     ("css/styles.css", "text/css"), ("js/app.js", "javascript"),
-    ("js/auth.js", "javascript"), ("js/api.js", "javascript"), ("js/format.js", "javascript"), ("js/clients.js", "javascript"), ("js/dialogs.js", "javascript"), ("js/catalog.js", "javascript"), ("js/stock.js", "javascript"),
+    ("js/auth.js", "javascript"), ("js/api.js", "javascript"), ("js/format.js", "javascript"), ("js/clients.js", "javascript"), ("js/dialogs.js", "javascript"), ("js/catalog.js", "javascript"), ("js/stock.js", "javascript"), ("js/orders.js", "javascript"),
 ])
 def test_frontend_assets_have_correct_mime_and_no_store(client, path, mime):
     response = client.get("/app/" + path)
@@ -40,3 +40,20 @@ def test_frontend_does_not_make_business_endpoints_public(client, auth_runtime):
     assert client.get("/app/").status_code == 200
     for path in ("/auth/me", "/clientes", "/productos", "/pedidos"):
         assert client.get(path).status_code == 401
+
+
+def test_frontend_element_ids_are_unique(client):
+    from collections import Counter
+    from html.parser import HTMLParser
+
+    class ElementIds(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.ids = []
+
+        def handle_starttag(self, tag, attrs):
+            self.ids.extend(value for key, value in attrs if key == "id")
+
+    parser = ElementIds()
+    parser.feed(client.get("/app/").text)
+    assert [value for value, count in Counter(parser.ids).items() if count > 1] == []

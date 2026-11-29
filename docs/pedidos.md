@@ -363,3 +363,14 @@ correo y teléfono. Para conjuntos masivos se podrá añadir exportación por lo
 Las pruebas en app/tests/test_pedidos.py comprueban descarga vacía, cabecera y BOM,
 caracteres especiales, fórmulas, importes históricos, filtros, exportación de más
 pedidos que una página, datos conservados y una única consulta de datos.
+
+## Desde la interfaz web
+
+Abrir http://127.0.0.1:8011/app/ e iniciar sesión. Elegir Pedidos para listar,
+filtrar, consultar detalle o descargar CSV. Nuevo pedido permite preparar varias
+variantes por SKU y cantidades, con subtotales y total estimados. El personal
+comprueba un ID de cliente; las cuentas cliente usan su ficha autenticada.
+Solo admin y operador pueden completar o cancelar pedidos pendientes, con
+confirmación previa. Las operaciones usan las reglas de la API descritas arriba.
+Consultar [el recorrido de Pedidos](interfaz.md#bloque-pedidos-de-39) para pasos,
+permisos, importes históricos y resultados inciertos de escritura.

@@ -284,3 +284,24 @@ Para revisar manualmente sin escribir: iniciar sesión como personal, buscar un
 SKU desde Catálogo, consultar el stock, introducir una cantidad, pulsar Revisar
 cambio y Cancelar. Confirmar sí modifica la base configurada: hacerlo únicamente
 con una operación que se quiera guardar. Ver [Existencias](interfaz.md#bloque-existencias-de-39).
+
+## Pedidos en la interfaz — cuarto bloque de #39
+
+Regresión local final: 1024 pruebas superadas y una omitida exclusiva de Redis
+real. Se usaron los sustitutos Redis de las fixtures. Las 166 pruebas iniciales
+de frontend y pedidos pasaron. pip check no encontró conflictos. Sintaxis de los
+módulos JavaScript y git diff --check correctos.
+
+La publicación comprueba orders.js y los IDs únicos del HTML para impedir que
+Inicio y Pedidos compartan accidentalmente controles de estado vacío.
+Se completaron 25 comprobaciones Chromium con API real y PostgreSQL UUID temporal;
+ver [el detalle de escenarios](interfaz.md#bloque-pedidos-de-39). Se verificaron
+creación multivariante, descuentos y devoluciones, precios históricos, permisos,
+CSV y fechas, conflictos reales y pérdida simulada de respuesta tras guardar.
+Las bases temporales se eliminaron y no se escribieron esos pedidos en phrenetic_dev.
+
+Revisión manual sin escrituras: entrar, filtrar, abrir detalle, descargar CSV y
+abrir un borrador para descartarlo. Confirmar pedido descuenta existencias en la
+base configurada. Completar y cancelar también guardan cambios: hacerlo solo
+cuando se quiera registrar esa operación. La verificación de eventos en pantalla
+queda para el siguiente bloque.
