@@ -134,3 +134,39 @@ class EventSettings(BaseSettings):
             if url.port is not None and not 1 <= url.port <= 65535:
                 raise ValueError("Puerto de origen inválido")
         return origins
+
+
+class NotificationSettings(BaseSettings):
+    """Primera integración limitada a destinatarios de pruebas, sin envíos masivos."""
+
+    NOTIFICATIONS_ENABLED: bool = False
+    NOTIFICATIONS_TEST_TO: str = ""
+    RESEND_API_KEY: SecretStr = SecretStr("")
+    NOTIFICATIONS_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=10, allow_inf_nan=False)
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True,
+    )
+
+    @field_validator("NOTIFICATIONS_TEST_TO")
+    @classmethod
+    def validate_test_recipient(cls, value: str) -> str:
+        from pydantic import TypeAdapter, EmailStr
+        if not value:
+            return value
+        return str(TypeAdapter(EmailStr).validate_python(value)).lower()
+
+    @field_validator("RESEND_API_KEY")
+    @classmethod
+    def validate_resend_key(cls, value: SecretStr) -> SecretStr:
+        import re
+        raw = value.get_secret_value()
+        if raw and not re.fullmatch(r"re_[A-Za-z0-9_-]{20,}", raw):
+            raise ValueError("La clave de Resend no tiene un formato válido")
+        return value
+
+    @model_validator(mode="after")
+    def require_test_recipient(self):
+        if self.NOTIFICATIONS_ENABLED and not self.NOTIFICATIONS_TEST_TO:
+            raise ValueError("Configura el destinatario de pruebas antes de activar los avisos")
+        return self

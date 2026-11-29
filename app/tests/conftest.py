@@ -124,3 +124,11 @@ def isolated_event_publisher(monkeypatch):
     monkeypatch.setenv("WS_ENABLED", "false")
     yield
     close_event_publisher()
+
+
+@pytest.fixture(autouse=True)
+def isolated_notifications(monkeypatch):
+    # Ninguna prueba general puede activar correos por la configuración local.
+    monkeypatch.setenv("NOTIFICATIONS_ENABLED", "false")
+    monkeypatch.setenv("RESEND_API_KEY", "")
+    monkeypatch.setenv("NOTIFICATIONS_TEST_TO", "")

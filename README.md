@@ -177,3 +177,9 @@ Reactivación: el personal puede pulsar Reactivar en una ficha inactiva y confir
 Se envía POST /clientes/{id}/reactivar; conserva datos e historial y no habilita
 una cuenta de usuario desactivada por separado. Con filtro de inactivos, la ficha
 reactivada deja de aparecer; cambiar a Activos o Todos para consultarla.
+
+## Correos de pedidos (pruebas)
+
+Integración de Resend con avisos persistidos junto al pedido y envío separado.
+Desactivada por defecto; esta entrega solo admite destinatario de pruebas.
+Preparación, comandos y límites en [Integración externa](docs/integracion-externa.md).

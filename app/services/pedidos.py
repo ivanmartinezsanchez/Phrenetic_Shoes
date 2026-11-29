@@ -11,6 +11,7 @@ from app.modelos import Cliente, DetallePedido, Pedido, Producto, Variante
 from app.schemas.pedido import PedidoCreate, PedidoPage
 from app.utils.exceptions import ResourceConflictError, ResourceNotFoundError
 
+from app.services.notifications import enqueue_order_notification
 from app.services.cache import invalidate_catalog
 from app.services.events import emit_events, catalog_event, stock_event, order_event
 
@@ -65,6 +66,7 @@ def create_order(session: Session, data: PedidoCreate) -> Pedido:
         ))
         variant.stock -= quantity
     session.add(order)
+    enqueue_order_notification(session, order, "pedido.registrado")
     session.commit()
     invalidate_catalog()
     emit_events([*[stock_event(variant) for variant in variants], catalog_event(), order_event(order, created=True)])
@@ -145,6 +147,7 @@ def cancel_order(session: Session, order_id: int) -> Pedido:
     for variant in variants:
         variant.stock += quantities[variant.id]
     order.estado = "cancelado"
+    enqueue_order_notification(session, order, "pedido.cancelado")
     session.commit()
     invalidate_catalog()
     emit_events([*[stock_event(variant) for variant in variants], catalog_event(), order_event(order)])

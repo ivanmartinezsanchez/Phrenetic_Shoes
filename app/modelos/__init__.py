@@ -5,4 +5,6 @@ from app.modelos.producto import Producto
 from app.modelos.variante import Variante
 from app.modelos.usuario import Usuario
 
-__all__ = ["Cliente", "Producto", "Variante", "Pedido", "DetallePedido", "Usuario"]
+from app.modelos.notificacion import Notificacion
+
+__all__ = ["Cliente", "Producto", "Variante", "Pedido", "DetallePedido", "Usuario", "Notificacion"]
