@@ -91,7 +91,8 @@ ficha de cliente juntas; el login POST /auth/token utiliza formulario, no JSON.
 Abrir http://127.0.0.1:8011/app/ con la API arrancada. La raíz también redirige
 al acceso. Iniciar sesión con el correo y contraseña de una cuenta Phrenetic.
 La primera versión incluye Acceso, Inicio con cifras y pedidos recientes, y
-Mi cuenta. Las pantallas de gestión están identificadas como próximas (#39).
+Mi cuenta. El bloque Clientes de #39 permite al personal consultar, crear, editar
+y desactivar fichas. Catálogo, Existencias y Pedidos siguen pendientes en la interfaz.
 
 Se adapta a ordenador y móvil, sin instalar dependencias de frontend ni otro
 servidor. La sesión se mantiene solo en memoria: recargar o caducar requiere
@@ -165,3 +166,8 @@ El enunciado procede de [Factoria F5 Madrid](https://github.com/Factoria-F5-madr
 ## Comprobaciones iniciales
 
 Esquema, ejemplos y ocho pruebas de restricciones comprobados en PostgreSQL 18.6 temporal. Recuentos iniciales 2/3/6/0/0/0 (incluida usuarios vacía) y SKU VAR, WAVE y MON verificados. Los datos de una base en uso cambian al practicar con la API; esos recuentos describen solo la carga inicial. Para reproducirla en otra instalación, seguir database/README.md.
+
+Reactivación: el personal puede pulsar Reactivar en una ficha inactiva y confirmar.
+Se envía POST /clientes/{id}/reactivar; conserva datos e historial y no habilita
+una cuenta de usuario desactivada por separado. Con filtro de inactivos, la ficha
+reactivada deja de aparecer; cambiar a Activos o Todos para consultarla.

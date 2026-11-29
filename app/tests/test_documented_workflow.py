@@ -72,6 +72,7 @@ def test_swagger_examples_cover_the_documented_workflow(staff_client, auth_runti
     request("delete", "/variantes/{variante_id}", path=variant_path)
     request("delete", "/productos/{producto_id}", path=product_path)
     request("delete", "/clientes/{cliente_id}", path=customer_path)
+    request("post", "/clientes/{cliente_id}/reactivar", path=customer_path+"/reactivar")
     assert staff_client.get(f"/pedidos/{first['id']}").json()["estado"] == "completado"
     expected = {(method, path) for path, operations in specification["paths"].items() for method in operations if method in {"get", "post", "put", "delete", "patch"}}
     assert covered == expected

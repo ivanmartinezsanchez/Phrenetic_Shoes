@@ -1,4 +1,5 @@
 import { request } from "./api.js";
+import { createClientsView } from "./clients.js";
 import { formatEuro } from "./format.js";
 import { currentSession, onSessionChange, signIn, signOut, validateSession } from "./auth.js";
 
@@ -19,17 +20,21 @@ function concealPassword() {
 }
 function closeMenu() { if ($("mobile-menu").open) $("mobile-menu").close(); $("menu-button").setAttribute("aria-expanded", "false"); }
 function route(focus = true) {
-  if (!currentSession()) return;
-  const account = location.hash === "#cuenta";
-  $("home-panel").hidden = account;
-  $("account-panel").hidden = !account;
+  const session = currentSession(); if (!session) return;
+  let page = location.hash === "#cuenta" ? "cuenta" : location.hash === "#clientes" ? "clientes" : "inicio";
+  if (page === "clientes" && !staff(session.user)) {
+    page = "inicio"; history.replaceState(null, "", location.pathname + location.search + "#inicio");
+  }
+  $("home-panel").hidden = page !== "inicio";
+  $("account-panel").hidden = page !== "cuenta";
+  $("clients-panel").hidden = page !== "clientes";
+  if (page === "clientes") clients.show(); else clients.hide();
   document.querySelectorAll("[data-nav]").forEach((item) => {
-    if (item.dataset.nav === (account ? "cuenta" : "inicio")) item.setAttribute("aria-current", "page");
-    else item.removeAttribute("aria-current");
+    if (item.dataset.nav === page) item.setAttribute("aria-current", "page"); else item.removeAttribute("aria-current");
   });
-  document.title = `${account ? "Mi cuenta" : "Inicio"} · Phrenetic`;
+  document.title = `${{ inicio: "Inicio", cuenta: "Mi cuenta", clientes: "Clientes" }[page]} · Phrenetic`;
   closeMenu();
-  if (focus) requestAnimationFrame(() => $(account ? "account-title" : "home-title").focus());
+  if (focus) requestAnimationFrame(() => $({ inicio: "home-title", cuenta: "account-title", clientes: "clients-title" }[page]).focus());
 }
 function displayUser(session) {
   const { user } = session;
@@ -98,7 +103,9 @@ async function refreshDashboard() {
   $("refresh-dashboard").disabled = false;
   $("home-panel").setAttribute("aria-busy", "false");
 }
+const clients = createClientsView({ onChanged: () => void refreshDashboard() });
 onSessionChange((session, reason) => {
+  clients.reset();
   if (!session) {
     dashboardGeneration += 1; dashboardRequest?.abort();
     closeMenu();

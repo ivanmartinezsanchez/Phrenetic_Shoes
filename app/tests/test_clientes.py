@@ -449,6 +449,9 @@ def test_deactivation_preserves_order_history_and_stock(
 
     assert response.status_code == 200
     assert response.json()["activo"] is False
+    reactivated = staff_client.post(f"/clientes/{original['id']}/reactivar")
+    assert reactivated.status_code == 200
+    assert reactivated.json()["activo"] is True
     saved_order = db_session.get(Pedido, order_id)
     saved_detail = db_session.get(DetallePedido, detail_id)
     assert saved_order.cliente_id == original["id"]
@@ -499,3 +502,40 @@ def test_client_mutations_are_documented(staff_client):
     assert methods["put"]["requestBody"]["content"]["application/json"]["schema"] == {
         "$ref": "#/components/schemas/ClienteCreate"
     }
+
+
+def test_reactivation_is_idempotent_and_preserves_contact(staff_client, db_session, stored_clients, monkeypatch):
+    logger = Mock()
+    monkeypatch.setattr(client_service, "logger", logger)
+    original = stored_clients[1]
+    expected = {**original, "activo": True}
+    for _ in range(2):
+        response = staff_client.post(f"/clientes/{original['id']}/reactivar")
+        assert response.status_code == 200
+        assert response.json() == expected
+    assert db_session.get(Cliente, original['id']).activo is True
+    logger.info.assert_called_once_with("Cliente reactivado")
+    assert original['id'] in [item['id'] for item in staff_client.get('/clientes?activo=true').json()['items']]
+
+
+@pytest.mark.parametrize("client_id, expected", [("9223372036854775807", 404), ("abc", 422), ("0", 422), ("-1", 422), ("9223372036854775808", 422)])
+def test_reactivation_rejects_missing_or_invalid_id(staff_client, client_id, expected):
+    assert staff_client.post(f"/clientes/{client_id}/reactivar").status_code == expected
+
+
+def test_reactivation_restores_linked_access_only_when_account_enabled(staff_client, db_session, stored_clients, auth_runtime):
+    from app.modelos import Usuario
+    from app.utils.tokens import create_access_token
+    original = stored_clients[1]
+    user = Usuario(nombre="Cuenta de prueba", email="reactivacion@example.com",
+                   password_hash="hash_ficticio_no_utilizable", rol="cliente", cliente_id=original['id'])
+    db_session.add(user)
+    db_session.commit()
+    headers = {"Authorization": "Bearer " + create_access_token(user.id, settings=auth_runtime[0])}
+    assert staff_client.get('/auth/me', headers=headers).status_code == 401
+    assert staff_client.post(f"/clientes/{original['id']}/reactivar").status_code == 200
+    assert staff_client.get('/auth/me', headers=headers).status_code == 200
+    user.activo = False
+    db_session.commit()
+    assert staff_client.post(f"/clientes/{original['id']}/reactivar").status_code == 200
+    assert staff_client.get('/auth/me', headers=headers).status_code == 401

@@ -127,7 +127,7 @@ servidor de tests. Verifican primero el destino phrenetic_test y eliminan solo l
 base temporal de cada caso en finally. Las cuentas del comando se crean mediante
 una sesión de prueba sustituida, no mediante la conexión de desarrollo.
 
-La última suite local comprobada terminó con 1008 pruebas superadas, incluyendo Redis real.
+La última suite local comprobada terminó con 1010 pruebas superadas, incluyendo Redis real.
 Tras ejecutar las pruebas de permisos, phrenetic_test conserva las seis tablas
 sin registros. Las pruebas usan esa base exclusiva y no modifican desarrollo.
 El recorrido funcional de Swagger cubre las 26 operaciones publicadas, incluidas las tres de autenticación;
@@ -219,3 +219,29 @@ La verificación final de la primera interfaz y del nombre CristianVarela termin
 con 1008 pruebas superadas y pip check sin conflictos. phrenetic_test conservó
 sus seis tablas sin registros. La revisión del navegador utilizó respuestas
 API simuladas y comprobó 18 escenarios; no sustituyó el contenido comercial real.
+
+## Clientes en la interfaz — bloque inicial de #39
+
+La regresión local terminó con 1010 pruebas superadas, Redis real habilitado y
+pip check sin conflictos. La publicación estática incluye clients.js y dialogs.js.
+Además se ejecutaron 14 escenarios de navegador contra una API temporal con
+PostgreSQL aislado; el detalle está en [interfaz](interfaz.md#bloque-clientes-de-39).
+La base phrenetic_ui_check con sufijo UUID se eliminó al terminar y se comprobó
+su ausencia. Estos escenarios no escribieron datos en phrenetic_dev.
+
+Para la revisión manual, entrar como personal, abrir Clientes y comprobar el
+listado, los filtros y las páginas. Si se desea comprobar escrituras manualmente,
+usar una ficha ficticia: las escrituras desde la aplicación normal sí se guardan
+en la base configurada. No compartir capturas con contraseñas ni tokens.
+
+### Ampliación: reactivación de clientes
+
+La suite actual terminó con 1020 pruebas superadas y una omitida, usando los
+sustitutos de Redis previstos por las fixtures. La comprobación exclusiva de
+Redis real se omitió: Docker/Redis no estaban disponibles. El intento con Redis
+real no pasó por esa falta de infraestructura; no se considera validado.
+Se verificaron reactivación repetida, conservación de contacto e historial,
+filtro de activos, IDs inválidos e inexistentes, permisos y recuperación de
+acceso vinculado sin habilitar una cuenta de usuario desactivada por separado.
+El recorrido documentado de Swagger incluye la nueva operación (27 en total).
+La interacción visual del nuevo botón queda pendiente de revisión manual.

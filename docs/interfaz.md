@@ -11,7 +11,7 @@ python -m uvicorn app.main:app --reload --port 8011 --ws-max-size 4096
 Abrir http://127.0.0.1:8011/app/. La raíz / redirige a /app/.
 No abrir index.html con doble clic: los módulos y las llamadas a la API se sirven
 por HTTP. No se necesita npm, compilación de frontend ni otro servidor para usarla.
-Swagger continúa disponible en /docs y OpenAPI conserva las 26 operaciones HTTP.
+Swagger continúa disponible en /docs y OpenAPI conserva las 27 operaciones HTTP.
 
 Iniciar sesión con el correo y contraseña de una cuenta Phrenetic existente.
 No es la contraseña de PostgreSQL ni el nombre de GitHub. Si no existe ninguna
@@ -31,10 +31,10 @@ Las cifras proceden de la API, no de datos de demostración incluidos en la web.
 El catálogo usa CristianVarela, WaveSound y MonicaOsmo; el nombre se obtiene
 del servidor y no se duplica en el código de las pantallas.
 
-Catálogo, Clientes, Existencias y Pedidos aparecen como próximos y desactivados.
-Sus pantallas de gestión, formularios, filtros, CSV y recepción de WebSocket
-corresponden a #39. Clientes y Existencias solo se muestran al personal.
-No se crean ni modifican registros comerciales desde esta primera interfaz.
+Clientes está disponible para administradores y operadores en #clientes.
+Permite consultar, crear, editar, desactivar y reactivar fichas mediante la API existente.
+Catálogo, Existencias y Pedidos siguen como próximos; sus pantallas, CSV y
+recepción de WebSocket corresponden a los siguientes bloques de #39.
 
 ## Decisión técnica — 28 de noviembre de 2026
 
@@ -61,12 +61,14 @@ frontend/
   js/auth.js       Login, cuenta actual, caducidad y estado en memoria.
   js/app.js        Navegación, permisos visibles, resumen y eventos de interfaz.
   js/format.js     Presentación exacta de importes decimales como euros.
+  js/clients.js    Listado, filtros, páginas y formularios de clientes.
+  js/dialogs.js    Recorrido de teclado contenido en los diálogos.
 ```
 
 app/main.py monta exclusivamente frontend/ en /app y redirige la raíz.
 No publica la raíz del repositorio. Se prueban rutas, MIME, cabeceras y que
 .env, código Python y SQL no sean accesibles a través del montaje estático.
-Los enlaces de navegación usan #inicio y #cuenta; no hay rutas comerciales nuevas.
+Los enlaces usan #inicio, #cuenta y #clientes. Se reutilizan las rutas comerciales existentes.
 
 ## Llamadas a la API
 
@@ -188,3 +190,43 @@ añadir dependencias de ejecución al frontend.
 
 - [Archivos estáticos en FastAPI](https://fastapi.tiangolo.com/tutorial/static-files/).
 - [Módulos JavaScript](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules).
+
+## Bloque Clientes de #39
+
+Entrar con una cuenta admin u operador y elegir Clientes. Una cuenta cliente
+no dispone de esta pantalla y la API conserva la autorización de personal.
+
+1. Filtrar por todos, activos o inactivos. Elegir 10, 20 o 50 fichas por página.
+   Usar primera, anterior, siguiente y última página para recorrer el listado.
+2. Pulsar Nuevo cliente. Introducir nombre y correo; el teléfono es opcional.
+   Guardar envía POST /clientes. El teléfono vacío se envía como null.
+3. Pulsar Editar. Se consulta GET /clientes/{id} antes de abrir la edición.
+   Guardar envía PUT /clientes/{id} con nombre, correo y teléfono completos.
+   Vaciar el teléfono lo elimina; editar una ficha inactiva conserva su estado.
+4. Pulsar Desactivar y revisar el nombre antes de confirmar DELETE /clientes/{id}.
+   Cancelar no escribe cambios. La baja conserva la ficha y sus pedidos;
+   una cuenta de acceso vinculada pierde acceso al quedar su cliente inactivo.
+
+La ficha comercial no crea una cuenta de acceso. Un correo duplicado muestra
+un aviso y permite corregirlo. Durante el guardado se bloquea el doble envío.
+Si falla la red o llega un error de servidor durante una escritura, puede que
+el servidor haya guardado: cerrar el formulario y actualizar antes de repetir.
+No se reintentan escrituras automáticamente. Cerrar sesión o cancelar una
+solicitud no garantiza deshacer una operación ya recibida por el servidor.
+
+Al cambiar de pantalla o sesión se cancelan lecturas y se ignoran respuestas
+anteriores. Cerrar sesión limpia los datos visibles. Los textos se insertan
+mediante textContent. Los formularios usan diálogos con foco contenido y Escape.
+
+Se verificaron 14 escenarios en Chromium contra una API y una base PostgreSQL
+UUID exclusivas de esta comprobación: paginación, filtros, alta, correo duplicado,
+edición, teléfono vacío, cancelación de baja, baja lógica, edición de inactivo,
+fallo de lectura, resultado incierto de escritura, cinco tamaños de pantalla,
+cierre durante una lectura y permisos de cliente. Los fallos de red se simularon;
+las operaciones comerciales y autenticación restantes usaron el servidor real.
+No hubo excepciones JavaScript. La base temporal se eliminó al terminar.
+
+Reactivación: el personal puede pulsar Reactivar en una ficha inactiva y confirmar.
+Se envía POST /clientes/{id}/reactivar; conserva datos e historial y no habilita
+una cuenta de usuario desactivada por separado. Con filtro de inactivos, la ficha
+reactivada deja de aparecer; cambiar a Activos o Todos para consultarla.
