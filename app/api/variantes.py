@@ -9,7 +9,7 @@ from app.schemas.variante import (
     AjusteStockCreate, ReposicionCreate, VarianteCreate, VarianteRead,
 )
 from app.services.variantes import (
-    change_variant_stock, create_variant, deactivate_variant, get_variant, get_variant_by_sku,
+    change_variant_stock, create_variant, deactivate_variant, get_variant, get_variant_by_sku, reactivate_variant,
 )
 
 router = APIRouter(prefix="/variantes", tags=["Variantes"], responses={
@@ -133,3 +133,22 @@ def adjust_variant_stock(
     session: Annotated[Session, Depends(get_db)],
 ) -> Variante:
     return change_variant_stock(session, variante_id, data.cantidad)
+
+
+@router.post(
+    "/{variante_id}/reactivar",
+    dependencies=[Depends(require_staff)],
+    response_model=VarianteRead,
+    summary="Reactivar una variante",
+    description=(
+        "Restablece activo=true conservando SKU, talla, color, stock e historial. "
+        "No reactiva su modelo: para estar disponible exige modelo activo y stock. "
+        "Repetir devuelve la misma variante activa."
+    ),
+    responses={404: {"description": "La variante no existe."}},
+)
+def enable_variant(
+    variante_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    session: Annotated[Session, Depends(get_db)],
+) -> Variante:
+    return reactivate_variant(session, variante_id)

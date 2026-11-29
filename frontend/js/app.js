@@ -1,3 +1,4 @@
+import { createLiveUpdates } from "./live.js";
 import { request } from "./api.js";
 import { createOrdersView } from "./orders.js";
 import { createStockView } from "./stock.js";
@@ -41,7 +42,7 @@ function route(focus = true) {
   document.querySelectorAll("[data-nav]").forEach((item) => {
     if (item.dataset.nav === page) item.setAttribute("aria-current", "page"); else item.removeAttribute("aria-current");
   });
-  document.title = `${{ inicio: "Inicio", cuenta: "Mi cuenta", clientes: "Clientes", catalogo: "Catálogo", existencias: "Existencias", pedidos: "Pedidos" }[page]} · Phrenetic`;
+  document.title = `${{ inicio: "Inicio", cuenta: "Mi cuenta", clientes: "Clientes", catalogo: "Catálogo", existencias: "Existencias", pedidos: "Pedidos" }[page]} · PhreneticShoes`;
   closeMenu();
   if (focus) requestAnimationFrame(() => $({ inicio: "home-title", cuenta: "account-title", clientes: "clients-title", catalogo: "catalog-title", existencias: "stock-title", pedidos: "orders-title" }[page]).focus());
 }
@@ -116,11 +117,23 @@ const orders = createOrdersView({ onChanged: () => void refreshDashboard() });
 const stock = createStockView();
 const catalog = createCatalogView({ onChanged: () => void refreshDashboard() });
 const clients = createClientsView({ onChanged: () => void refreshDashboard() });
+function refreshLiveData({ full, types }) {
+  if (document.querySelector("dialog[open]")) return false;
+  const page = location.hash;
+  if (page === "#catalogo") return full || types.has("catalogo.actualizado") ? catalog.refresh() : true;
+  if (page === "#pedidos") return full || Array.from(types).some(type => type.startsWith("pedido.")) ? orders.refresh() : true;
+  if (page === "#existencias") return full || types.has("stock.actualizado") ? stock.refresh() : true;
+  if (page === "#clientes") return full ? clients.refresh() : true;
+  if (page !== "#cuenta") void refreshDashboard();
+  return true;
+}
+const live = createLiveUpdates({ onRefresh: refreshLiveData });
 onSessionChange((session, reason) => {
   clients.reset();
   catalog.reset();
   stock.reset();
   orders.reset();
+  live.start(session);
   if (!session) {
     dashboardGeneration += 1; dashboardRequest?.abort();
     closeMenu();
@@ -132,7 +145,7 @@ onSessionChange((session, reason) => {
     concealPassword();
     $("password").value = "";
     history.replaceState(null, "", location.pathname + location.search);
-    document.title = "Acceso · Phrenetic";
+    document.title = "Acceso · PhreneticShoes";
     const messages = { expired: "Tu sesión ha caducado o ya no está disponible. Vuelve a entrar.", logout: "Has cerrado tu sesión correctamente.", unavailable: "Tu cuenta ya no está disponible. Inicia sesión de nuevo." };
     setText("session-notice", messages[reason] || ""); $("session-notice").hidden = !messages[reason];
     $("email").focus();
@@ -191,4 +204,4 @@ function checkSession() { if (!document.hidden && Date.now() - lastValidation > 
 window.addEventListener("focus", checkSession);
 document.addEventListener("visibilitychange", checkSession);
 setInterval(checkSession, 60000);
-document.title = "Acceso · Phrenetic";
+document.title = "Acceso · PhreneticShoes";

@@ -2,7 +2,7 @@
 
 ## Preparar el entorno
 
-Abrir la terminal en la raíz de Zapateria_Phrenetic y activar .venv.
+Abrir la terminal en la raíz de Phrenetic_Shoes y activar .venv.
 Instalar las dependencias con python -m pip install -r requirements.txt.
 
 El archivo local .env contiene la conexión de desarrollo y su contraseña.
@@ -305,3 +305,47 @@ abrir un borrador para descartarlo. Confirmar pedido descuenta existencias en la
 base configurada. Completar y cancelar también guardan cambios: hacerlo solo
 cuando se quiera registrar esa operación. La verificación de eventos en pantalla
 queda para el siguiente bloque.
+
+## Eventos en la interfaz — último bloque funcional de #39
+
+Regresión final con PHRENETIC_TEST_REAL_REDIS=1: 1026 pruebas superadas, sin casos
+omitidos. Redis de desarrollo y pruebas se ejecutó en los servicios separados
+de compose.redis.yml. pip check no encontró conflictos. La comprobación inicial
+de publicación y protocolo WebSocket superó 61 pruebas. Se publica live.js con
+las mismas cabeceras del resto de módulos y se mantienen los IDs HTML únicos.
+
+Se completaron 20 comprobaciones Chromium con datos ficticios: 17 con WebSocket
+y PostgreSQL reales y un bus controlado en memoria para provocar desconexiones,
+duplicados y cambios de permisos; tres adicionales con Redis Pub/Sub real de
+pruebas y un namespace único. El detalle figura en [la guía de interfaz](interfaz.md#bloque-de-eventos-en-tiempo-real-de-39).
+Las bases UUID se eliminaron al terminar. No se escribieron esos datos en
+phrenetic_dev. La prueba de periodicidad controla el reloj del navegador; no
+altera el reloj del servidor ni las fechas de la base de datos.
+
+Revisión manual sin mutaciones: entrar como personal, comprobar el estado del
+canal, recorrer las pantallas y cerrar sesión. Para ver actualizaciones entre
+ventanas, ambas deben estar visibles; una pestaña oculta pausa el canal. Usar
+solo operaciones ficticias que se quieran guardar si se prueba una escritura.
+
+## Reactivación de catálogo
+
+La suite completa con PostgreSQL de pruebas y Redis real superó 1049 pruebas.
+Tras incorporar el logotipo original definitivo, las 19 comprobaciones HTTP de
+publicación del frontend volvieron a pasar. pip check no encontró conflictos.
+
+Los casos de reactivación verifican permisos, identificadores inválidos, 404,
+idempotencia, invalidación de caché y avisos solo ante cambios. Comprueban que
+modelo y variante conservan estados independientes, SKU, stock e historial.
+
+Se completaron 11 escenarios Chromium adicionales con PostgreSQL UUID aislado y
+Redis Pub/Sub real: desactivación y reactivación desde botones, cancelación sin
+escritura, datos históricos intactos, actualización por eventos, permisos y menú
+responsive a 320, 390, 768 y 820 px. Se verificaron Tab, Shift+Tab, Escape, retorno
+del foco, cierre al navegar y al ampliar al escritorio, sin desbordamiento ni
+errores JavaScript. La base temporal se eliminó; no se escribieron esos datos en
+phrenetic_dev.
+
+Verificación final desde la carpeta Phrenetic_Shoes con entorno Python 3.12.10
+recreado y las versiones de requirements.txt: 1050 pruebas superadas con
+PostgreSQL y Redis reales. pip check, sintaxis JavaScript y diff correctos.
+Los ejecutables pytest y uvicorn funcionan desde la nueva ruta.

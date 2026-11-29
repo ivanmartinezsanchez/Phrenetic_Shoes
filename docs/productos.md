@@ -154,7 +154,15 @@ registrar variantes. Una futura ampliación del mapa requiere revisar ese criter
 DELETE /productos/{producto_id} devuelve 200 con activo=false. Conserva el modelo,
 sus variantes (incluido su estado individual), stock, pedidos y detalles. Como la
 disponibilidad exige un modelo activo, sus variantes dejan de estar disponibles.
-Repetir DELETE devuelve el mismo resultado. No se incluye reactivación en esta tarea.
+Repetir DELETE devuelve el mismo resultado.
+
+### Reactivar un modelo
+
+POST `/productos/{id}/reactivar`, para administración y operaciones. Devuelve 200
+con el modelo activo o 404 si no existe. Repetir la llamada devuelve el mismo
+resultado sin duplicar avisos. No modifica variantes, precios, stock ni historial.
+Invalida la caché del catálogo y publica el aviso después de confirmar el cambio.
+La disponibilidad requiere modelo y variante activos y stock suficiente.
 Un modelo inexistente devuelve 404 y un ID inválido, 422.
 
 En Swagger, consultar primero GET /productos/{producto_id}, copiar su nombre y

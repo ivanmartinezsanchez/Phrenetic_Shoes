@@ -13,7 +13,7 @@ from app.schemas.producto import (
 )
 from app.services.cache import CatalogCache, get_catalog_cache
 from app.services.productos import (
-    create_product, deactivate_product, get_product, list_products, update_product,
+    create_product, deactivate_product, get_product, list_products, update_product, reactivate_product,
 )
 
 router = APIRouter(prefix="/productos", tags=["Catálogo"], responses={
@@ -136,3 +136,22 @@ def disable_product(
     session: Annotated[Session, Depends(get_db)],
 ) -> Producto:
     return deactivate_product(session, producto_id)
+
+
+@router.post(
+    "/{producto_id}/reactivar",
+    dependencies=[Depends(require_staff)],
+    response_model=ProductoRead,
+    summary="Reactivar un modelo de calzado",
+    description=(
+        "Restablece activo=true y conserva datos, stock y pedidos. "
+        "No reactiva variantes desactivadas por separado. "
+        "Repetir devuelve el modelo ya activo sin duplicarlo."
+    ),
+    responses={404: {"description": "El modelo de calzado no existe."}},
+)
+def enable_product(
+    producto_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    session: Annotated[Session, Depends(get_db)],
+) -> Producto:
+    return reactivate_product(session, producto_id)

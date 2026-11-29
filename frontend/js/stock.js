@@ -151,5 +151,5 @@ export function createStockView() {
   containDialogFocus(dialog); dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
   dialog.addEventListener("close", () => { if (!dialog.open && !saving) { pending = null; controls(); } });
   controls(); preview();
-  return { show() { if (staff(currentSession())) visible = true; }, hide, reset };
+  return { show() { if (staff(currentSession())) visible = true; }, hide, reset, refresh() { if (!visible) return true; if (dialog.open || saving || reading || $("stock-quantity").value || document.activeElement?.closest("#stock-search-form,#stock-change-form")) return false; if (selected) void retrieve(`/variantes/${selected.id}`); return true; } };
 }

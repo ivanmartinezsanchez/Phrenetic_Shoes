@@ -10,7 +10,8 @@ const text = (id, value) => { $(id).textContent = value; };
 export function createCatalogView({ onChanged }) {
   let visible = false, offset = 0, total = 0, loading = false, generation = 0;
   let listRequest, formRequest, saving = false, uncertain = false, preparing = false;
-  let selection = null, operation = null;
+  let selection = null, operation = null, lastFilters = "";
+  const filterSignature = () => ["model", "size", "color", "available", "active", "limit"].map(id => $("catalog-" + id).value).join("\u0000");
   const dialog = $("catalog-editor");
   const limit = () => Number($("catalog-limit").value);
   const allowed = session => visible && session && currentSession() === session;
@@ -52,7 +53,7 @@ export function createCatalogView({ onChanged }) {
         if (product.activo) {
           action(actions, "Añadir variante", () => void open("variant", product));
           action(actions, "Desactivar modelo", () => void open("disable-product", product), true);
-        }
+        } else action(actions, "Reactivar modelo", () => void open("enable-product", product));
         card.append(actions);
       }
       if (!product.variantes.length) card.append(element("p", "Sin variantes que coincidan con estos filtros.", "muted"));
@@ -73,7 +74,7 @@ export function createCatalogView({ onChanged }) {
           if (staff(session)) {
             const cell = element("td");
             if (variant.activo) action(cell, "Desactivar variante", () => void open("disable-variant", variant), true);
-            else cell.textContent = "—";
+            else action(cell, "Reactivar variante", () => void open("enable-variant", variant));
             row.append(cell);
           }
           body.append(row);
@@ -89,6 +90,7 @@ export function createCatalogView({ onChanged }) {
     const version = ++generation; loading = true; pagination(false);
     $("catalog-cards").replaceChildren(); $("catalog-error").hidden = true; $("catalog-empty").hidden = true;
     $("catalog-results").setAttribute("aria-busy", "true"); text("catalog-status", "Cargando catálogo…");
+    lastFilters = filterSignature();
     const query = new URLSearchParams({ limit: String(limit()), offset: String(offset) });
     for (const [field, parameter] of [["model", "modelo"], ["size", "talla"], ["color", "color"], ["available", "disponible"], ["active", "activo"]]) {
       const value = $("catalog-" + field).value.trim();
@@ -115,7 +117,7 @@ export function createCatalogView({ onChanged }) {
     $("catalog-fields").disabled = saving || preparing;
     $("catalog-save").disabled = saving || preparing || uncertain;
     $("catalog-cancel").disabled = $("catalog-close").disabled = saving;
-    text("catalog-save", saving ? "Guardando…" : operation?.startsWith("disable") ? "Confirmar desactivación" : "Guardar");
+    text("catalog-save", saving ? "Guardando…" : operation?.startsWith("disable") ? "Confirmar desactivación" : operation?.startsWith("enable") ? "Confirmar reactivación" : "Guardar");
     $("catalog-save").classList.toggle("button-danger", Boolean(operation?.startsWith("disable")));
     $("catalog-form").setAttribute("aria-busy", String(saving || preparing));
   }
@@ -128,18 +130,19 @@ export function createCatalogView({ onChanged }) {
     preparing = mode === "product" && Boolean(record);
     $("catalog-form").reset(); $("catalog-form-error").hidden = true;
     for (const kind of ["product", "variant", "disable"]) {
-      const active = kind === "disable" ? mode.startsWith("disable") : mode === kind;
+      const active = kind === "disable" ? (mode.startsWith("disable") || mode.startsWith("enable")) : mode === kind;
       $("catalog-" + kind + "-fields").hidden = !active;
       for (const input of $("catalog-" + kind + "-fields").querySelectorAll("input,select,textarea")) input.disabled = !active;
     }
     $("product-name").readOnly = false;
     for (const id of ["product-name", "product-price"]) $(id).setCustomValidity("");
-    const titles = { product: record ? "Editar modelo" : "Nuevo modelo", variant: "Nueva variante", "disable-product": "¿Desactivar el modelo?", "disable-variant": "¿Desactivar la variante?" };
+    const titles = { product: record ? "Editar modelo" : "Nuevo modelo", variant: "Nueva variante", "disable-product": "¿Desactivar el modelo?", "disable-variant": "¿Desactivar la variante?", "enable-product": "¿Reactivar el modelo?", "enable-variant": "¿Reactivar la variante?" };
     text("catalog-editor-title", titles[mode]); text("catalog-form-status", preparing ? "Recuperando el modelo actual…" : "");
     text("catalog-selected", record ? `${record.nombre || record.sku} · #${record.id}` : "");
+    text("catalog-state-description", mode === "enable-product" ? "El modelo volverá a estar activo. Sus variantes conservan su propio estado: las desactivadas deben reactivarse por separado. Se conservan precios, stock e historial." : mode === "enable-variant" ? "La variante volverá a estar activa, con el mismo SKU y stock. Solo estará disponible si su modelo también está activo y tiene unidades. Se conserva el historial." : "Dejará de estar disponible para nuevos pedidos. Se conservarán los registros, stock y pedidos anteriores. Puedes reactivarlo desde esta pantalla.");
     $("product-name-note").hidden = true;
     controls(); dialog.showModal();
-    if (mode.startsWith("disable")) { $("catalog-cancel").focus(); return; }
+    if (mode.startsWith("disable") || mode.startsWith("enable")) { $("catalog-cancel").focus(); return; }
     if (!preparing) { $(mode === "variant" ? "variant-size" : "product-name").focus(); return; }
     const controller = new AbortController(); formRequest = controller;
     try {
@@ -173,6 +176,8 @@ export function createCatalogView({ onChanged }) {
       path = "/variantes";
     } else if (mode === "disable-product" || mode === "disable-variant") {
       path = `/${mode === "disable-product" ? "productos" : "variantes"}/${record.id}`; method = "DELETE";
+    } else if (mode === "enable-product" || mode === "enable-variant") {
+      path = `/${mode === "enable-product" ? "productos" : "variantes"}/${record.id}/reactivar`;
     } else return;
     saving = true; controls(); $("catalog-form-error").hidden = true;
     const controller = new AbortController(); formRequest = controller;
@@ -180,7 +185,7 @@ export function createCatalogView({ onChanged }) {
       await request(path, { method, json: data, token: session.token, signal: controller.signal });
       if (!mayWrite(session) || controller.signal.aborted) return;
       saving = false; dialog.close();
-      text("catalog-notice", mode.startsWith("disable") ? "Registro desactivado. Se conserva el historial. Los filtros pueden ocultarlo." : "Guardado correctamente. Los filtros actuales pueden ocultar el registro; límpialos para consultarlo.");
+      text("catalog-notice", mode.startsWith("disable") ? "Registro desactivado. Se conserva el historial. Los filtros pueden ocultarlo." : mode.startsWith("enable") ? "Registro reactivado. Se conservan datos e historial. La disponibilidad depende del estado del modelo y la variante y de su stock; los filtros pueden ocultarlo." : "Guardado correctamente. Los filtros actuales pueden ocultar el registro; límpialos para consultarlo.");
       $("catalog-notice").hidden = false;
       await load({ last: mode === "product" && !record });
       if (allowed(session)) { $("catalog-notice").focus(); onChanged(); }
@@ -214,5 +219,5 @@ export function createCatalogView({ onChanged }) {
   containDialogFocus(dialog);
   dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
   dialog.addEventListener("close", () => { if (!dialog.open && !saving) { formRequest?.abort(); selection = operation = null; $("catalog-form").reset(); } });
-  return { show() { if (currentSession()) { visible = true; void load(); } }, hide, reset };
+  return { show() { if (currentSession()) { visible = true; void load(); } }, hide, reset, refresh() { if (!visible) return true; if (dialog.open || saving || loading || filterSignature() !== lastFilters || document.activeElement?.closest("#catalog-filters")) return false; void load(); return true; } };
 }

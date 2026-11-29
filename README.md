@@ -1,4 +1,4 @@
-# Zapatería Phrenetic
+# Zapatería PhreneticShoes
 
 Proyecto individual de **Iván Martínez Sánchez** inspirado en proyecto grupal del Bootcamp de Inteligencia Artificial.
 
@@ -23,8 +23,8 @@ Requiere Git, Python 3.12.10 de 64 bits y PostgreSQL 18.6 iniciado. El repositor
 se necesitan los permisos correspondientes en GitHub.
 
 ```bash
-git clone https://github.com/ivanmartinezsanchez/Zapateria_Phrenetic.git
-cd Zapateria_Phrenetic
+git clone https://github.com/ivanmartinezsanchez/Phrenetic_Shoes.git
+cd Phrenetic_Shoes
 ```
 
 Si ya tienes una copia, no volver a clonarla en la misma carpeta: actualizarla
@@ -89,15 +89,16 @@ ficha de cliente juntas; el login POST /auth/token utiliza formulario, no JSON.
 ## Interfaz web
 
 Abrir http://127.0.0.1:8011/app/ con la API arrancada. La raíz también redirige
-al acceso. Iniciar sesión con el correo y contraseña de una cuenta Phrenetic.
+al acceso. Iniciar sesión con el correo y contraseña de una cuenta PhreneticShoes.
 La primera versión incluye Acceso, Inicio con cifras y pedidos recientes, y
 Mi cuenta. El bloque Clientes de #39 permite al personal consultar, crear, editar
 y desactivar o reactivar fichas. Catálogo permite consultar modelos y variantes con
-filtros y páginas, y al personal crear, editar modelos y desactivar registros.
+filtros y páginas, y al personal crear, editar modelos y desactivar o reactivar modelos y variantes.
 Existencias permite buscar variantes por SKU o ID y registrar reposiciones y
 ajustes con confirmación. Pedidos permite consultar detalles, crear pedidos con
 varias variantes, completar o cancelar según permisos, filtrar y descargar CSV.
-La recepción de eventos en la interfaz continúa pendiente.
+La interfaz recibe avisos WebSocket, reconecta y recupera datos por API sin
+sustituir formularios o borradores abiertos.
 
 Se adapta a ordenador y móvil, sin instalar dependencias de frontend ni otro
 servidor. La sesión se mantiene solo en memoria: recargar o caducar requiere
@@ -166,7 +167,7 @@ El enunciado procede de [Factoria F5 Madrid](https://github.com/Factoria-F5-madr
 
 ## Tablero individual
 
-[Kanban de Phrenetic](https://github.com/users/ivanmartinezsanchez/projects/3).
+[Kanban de PhreneticShoes](https://github.com/users/ivanmartinezsanchez/projects/3).
 
 ## Comprobaciones iniciales
 

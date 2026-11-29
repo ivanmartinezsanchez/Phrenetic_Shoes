@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     APP_NAME: str = "Zapateria_Phrenetic"
     APP_VERSION: str = "0.1.0"
-    APP_DESCRIPTION: str = "API de Zapatería Phrenetic"
+    APP_DESCRIPTION: str = "API de PhreneticShoes"
 
     DB_HOST: str = Field(min_length=1)
     DB_PORT: int = Field(ge=1, le=65535)

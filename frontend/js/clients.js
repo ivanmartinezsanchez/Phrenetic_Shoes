@@ -212,5 +212,5 @@ export function createClientsView({ onChanged }) {
   for (const [id, next] of [["clients-first", () => 0], ["clients-prev", () => Math.max(0, offset - limit())], ["clients-next", () => offset + limit()], ["clients-last", () => total ? Math.floor((total - 1) / limit()) * limit() : 0]]) {
     $(id).addEventListener("click", () => { if (!loading) { offset = next(); void load(); } });
   }
-  return { show() { if (staff(currentSession())) { visible = true; void load(); } }, hide, reset };
+  return { show() { if (staff(currentSession())) { visible = true; void load(); } }, hide, reset, refresh() { if (!visible) return true; if (editor.open || confirmation.open || saving || loading) return false; void load(); return true; } };
 }

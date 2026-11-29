@@ -248,5 +248,5 @@ export function createOrdersView({ onChanged }) {
     modal.addEventListener("cancel",event=>{if(saving)event.preventDefault();});
     modal.addEventListener("close",()=>{if(modal.open||saving)return;if(modal===editor){formRequest?.abort();lines.clear();customer=null;$("order-create-form").reset();}if(modal===viewer){detailVersion++;detailRequest?.abort();detail=null;}if(modal===confirmation){transitionRequest?.abort();transition=null;}});
   }
-  return {show(){if(currentSession()){visible=true;void load();}},hide,reset};
+  return {show(){if(currentSession()){visible=true;void load();}},hide,reset,refresh(){if(!visible)return true;if(editor.open||viewer.open||confirmation.open||saving||preparing||loading||document.activeElement?.closest("#order-list-results"))return false;void load();return true;}};
 }
