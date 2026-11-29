@@ -211,3 +211,10 @@ Una modificación por SQL directo no invalida Redis: esperar el TTL del catálog
 (30 segundos por defecto) antes de verificarlo en la API, o invalidar la caché
 mediante el mecanismo de la aplicación. pgAdmin muestra el nombre actualizado
 al volver a ejecutar la consulta de productos.
+
+## Avisos de correo
+
+`006_notificaciones.sql` añade la tabla técnica `notificaciones` y su índice,
+sin modificar datos comerciales. Ejecutar una sola vez en desarrollo antes de
+activar avisos. La preparación de tests la incorpora en `phrenetic_test`.
+La API no crea tablas al arrancar. Véase [la guía](../docs/integracion-externa.md).

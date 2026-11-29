@@ -39,7 +39,7 @@ def prepare_test_database() -> None:
             _prepare_schema(connection)
         finally:
             connection.execute("SELECT pg_advisory_unlock(733912, 2)")
-    print("phrenetic_test preparada con sus seis tablas y el trigger de SKU.")
+    print("phrenetic_test preparada con el esquema de aplicación, avisos y trigger de SKU.")
 
 
 def _prepare_schema(connection: psycopg.Connection) -> None:
@@ -95,6 +95,9 @@ def _prepare_schema(connection: psycopg.Connection) -> None:
     if columns != expected_columns or not required_constraints.issubset(constraints):
         raise RuntimeError("La tabla usuarios existente no corresponde al esquema esperado.")
 
+
+    if "notificaciones" not in tables:
+        connection.execute((folder / "006_notificaciones.sql").read_text(encoding="utf-8"), prepare=False)
 
     # Actualización repetible del mapa SKU y del nombre del modelo.
     connection.execute((folder / "005_cristianvarela.sql").read_text(encoding="utf-8"), prepare=False)
