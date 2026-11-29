@@ -91,3 +91,19 @@ def change_variant_stock(session: Session, variant_id: int, quantity: int) -> Va
     emit_events([stock_event(variant), catalog_event()])
     logger.info("Stock de variante actualizado")
     return variant
+
+
+def reactivate_variant(session: Session, variant_id: int) -> Variante:
+    variant = session.scalar(
+        select(Variante).where(Variante.id == variant_id).with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if variant is None:
+        raise ResourceNotFoundError("La variante no existe")
+    if not variant.activo:
+        variant.activo = True
+        session.commit()
+        invalidate_catalog()
+        emit_events([catalog_event()])
+        logger.info("Variante reactivada")
+    return variant

@@ -113,7 +113,16 @@ DELETE /variantes/{variante_id} devuelve 200 con activo=false. Realiza una baja
 lógica: conserva el registro, su identidad producto/talla/color/SKU, existencias
 y detalles de pedidos. El estado del modelo y el de otras variantes se conservan.
 Repetir DELETE devuelve el mismo resultado. Si no existe devuelve 404; un ID
-inválido produce 422. No se incluye reactivación ni edición de identidad.
+inválido produce 422. La identidad de la variante no se edita.
+
+### Reactivar una variante
+
+POST `/variantes/{id}/reactivar`, para administración y operaciones. Devuelve 200
+con la variante activa o 404 si no existe. Es idempotente: repetir la llamada no
+duplica avisos. Conserva SKU, talla, color, stock e historial. Puede reactivarse
+aunque su modelo esté inactivo; para comprarla también debe estar activo el
+modelo y haber stock suficiente. No reactiva el modelo. Tras confirmar el cambio
+se invalida la caché y se publica el aviso de catálogo.
 
 La variante deja de aparecer al filtrar disponible=true, pero sigue apareciendo
 en las consultas generales y por ID o SKU. Su código y combinación siguen

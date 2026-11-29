@@ -125,3 +125,14 @@ def deactivate_product(session: Session, product_id: int) -> Producto:
         emit_events([catalog_event()])
         logger.info("Modelo de calzado desactivado")
     return product
+
+
+def reactivate_product(session: Session, product_id: int) -> Producto:
+    product = _get_product_for_update(session, product_id)
+    if not product.activo:
+        product.activo = True
+        session.commit()
+        invalidate_catalog()
+        emit_events([catalog_event()])
+        logger.info("Modelo de calzado reactivado")
+    return product

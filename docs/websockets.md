@@ -5,7 +5,7 @@
 El canal /ws/eventos entrega avisos temporales de stock, catálogo y pedidos.
 No sustituye los endpoints HTTP ni confirma una compra: PostgreSQL sigue
 guardando y validando los datos. Swagger no permite abrir este canal y no lo
-incluye entre las 26 operaciones HTTP de OpenAPI.
+incluye entre las 27 operaciones HTTP de OpenAPI.
 
 | Aviso | Operación confirmada | Destinatarios |
 |---|---|---|
@@ -176,3 +176,11 @@ reales; todavía no se ha realizado una prueba de carga de varios workers.
 - [WebSocket en FastAPI](https://fastapi.tiangolo.com/advanced/websockets/).
 - [Pub/Sub en redis-py](https://redis.readthedocs.io/en/latest/examples/pubsub_examples.html).
 - [Redis asyncio](https://redis.readthedocs.io/en/stable/examples/asyncio_examples.html).
+
+## Cliente web integrado
+
+La aplicación /app/ implementa este protocolo en frontend/js/live.js. Muestra
+estado de conexión y últimos avisos, recupera la vista actual por HTTP y conserva
+formularios abiertos, filtros pendientes y borradores. Consultar [la guía de
+interfaz](interfaz.md#bloque-de-eventos-en-tiempo-real-de-39) para reconexión,
+recuperación periódica, suspensión de pestañas ocultas y comprobaciones.

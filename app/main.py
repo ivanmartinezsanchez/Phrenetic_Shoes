@@ -1,4 +1,4 @@
-"""Aplicación HTTP de Zapatería Phrenetic."""
+"""Aplicación HTTP de PhreneticShoes."""
 
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -29,7 +29,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Zapatería Phrenetic",
+    title="PhreneticShoes",
     description="API de catálogo, clientes, pedidos y existencias.",
     version="0.1.0",
     lifespan=lifespan,

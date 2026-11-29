@@ -1,4 +1,4 @@
-# Interfaz web de Phrenetic
+# Interfaz web de PhreneticShoes
 
 ## Abrir la aplicación
 
@@ -11,9 +11,9 @@ python -m uvicorn app.main:app --reload --port 8011 --ws-max-size 4096
 Abrir http://127.0.0.1:8011/app/. La raíz / redirige a /app/.
 No abrir index.html con doble clic: los módulos y las llamadas a la API se sirven
 por HTTP. No se necesita npm, compilación de frontend ni otro servidor para usarla.
-Swagger continúa disponible en /docs y OpenAPI conserva las 27 operaciones HTTP.
+Swagger continúa disponible en /docs y OpenAPI conserva las 29 operaciones HTTP.
 
-Iniciar sesión con el correo y contraseña de una cuenta Phrenetic existente.
+Iniciar sesión con el correo y contraseña de una cuenta PhreneticShoes existente.
 No es la contraseña de PostgreSQL ni el nombre de GitHub. Si no existe ninguna
 cuenta, consultar [usuarios](usuarios.md) y [autenticación](autenticacion.md).
 
@@ -35,8 +35,8 @@ Clientes está disponible para administradores y operadores en #clientes.
 Permite consultar, crear, editar, desactivar y reactivar fichas mediante la API existente.
 Catálogo está disponible para todas las cuentas autenticadas, con gestión solo
 para personal. Existencias permite consultar y modificar stock al personal.
-Pedidos y CSV están disponibles según permisos. La recepción de WebSocket
-en pantalla corresponde al siguiente bloque de #39.
+Pedidos y CSV están disponibles según permisos. Actividad de la tienda muestra
+la conexión WebSocket y avisos autorizados, con recuperación de datos por API.
 
 ## Decisión técnica — 28 de noviembre de 2026
 
@@ -67,6 +67,7 @@ frontend/
   js/catalog.js    Modelos, variantes, filtros, páginas y formularios de catálogo.
   js/stock.js      Consulta por SKU/ID, previsión, confirmación y cambios de stock.
   js/orders.js     Listado, filtros, detalle, borrador, estados y CSV de pedidos.
+  js/live.js       WebSocket, reconexión, avisos y recuperación de la vista actual.
   js/dialogs.js    Recorrido de teclado contenido en los diálogos.
 ```
 
@@ -277,11 +278,17 @@ de su tarjeta. Los importes se presentan y envían como texto decimal.
 - Desactivar modelo o variante: requiere confirmación; Cancelar no escribe.
   DELETE /productos/{id} o DELETE /variantes/{id} conserva stock e historial.
   Un modelo inactivo impide comprar todas sus variantes aunque estas sigan activas.
-  Esta entrega reutiliza las bajas existentes: no añade reactivación de catálogo.
-  Editar no reactiva. La reactivación de Clientes es una operación distinta.
+  Para recuperar un registro, filtrar por Inactivos o Todos y pulsar Reactivar
+  modelo o Reactivar variante. Confirmar envía POST /productos/{id}/reactivar o
+  POST /variantes/{id}/reactivar. Cancelar no escribe. Ambas operaciones son
+  idempotentes y exclusivas de administración y operaciones. Conservan datos,
+  stock e historial: reactivar un modelo no reactiva sus variantes, ni reactivar
+  una variante reactiva su modelo. La venta exige ambos activos y stock suficiente.
+  Clientes mantiene su propia reactivación. Pedidos usa sus estados de negocio,
+  sin reabrir pedidos cancelados o completados.
 
-Las reposiciones y ajustes están disponibles en Existencias. La consulta de stock se
-actualiza por API; la recepción automática de eventos en pantalla sigue pendiente.
+Las reposiciones y ajustes están disponibles en Existencias. Los avisos de stock
+y catálogo recuperan datos por API cuando no hay un borrador que conservar.
 
 ### Errores, sesión y verificación
 
@@ -352,7 +359,7 @@ permitir atribuir un cambio cuando otras personas han realizado operaciones.
 Cambiar de pantalla o cerrar sesión cancela las solicitudes del navegador;
 esto no revierte una escritura que el servidor ya haya recibido. Las respuestas
 antiguas no restauran fichas ni sesiones anteriores. Los nombres se muestran
-como texto. Los eventos automáticos de stock en pantalla quedan para otro bloque.
+como texto. Los avisos automáticos respetan borradores de ajustes pendientes.
 
 ### Comprobaciones
 
@@ -456,5 +463,90 @@ Las escrituras se ejecutaron en bases UUID exclusivas que se eliminaron al termi
 No se modificaron pedidos de phrenetic_dev. Los cortes de red se simularon y los
 conflictos se provocaron con operaciones reales. No se detectaron excepciones
 JavaScript en el recorrido principal. La suite local pasó con 1024 pruebas y una
-omitida de Redis real; se usaron los sustitutos previstos. La recepción de eventos
-WebSocket y reconexión en la interfaz siguen pendientes del siguiente bloque.
+omitida de Redis real; se usaron los sustitutos previstos. La recepción WebSocket y la reconexión se describen en el siguiente apartado.
+
+## Bloque de eventos en tiempo real de #39
+
+Actividad de la tienda aparece tras iniciar sesión. Muestra el estado del canal
+y hasta cinco avisos autorizados. El WebSocket no modifica datos ni confirma
+compras: los precios, stock y estados actuales siempre proceden de la API.
+
+### Conexión y recuperación
+
+live.js abre /ws/eventos en el mismo origen, usando ws para HTTP local y wss
+para HTTPS. Envía el token de la sesión como primer mensaje de autenticación;
+no lo guarda en disco ni lo incluye en la URL. Espera conexion.lista antes de
+tratar la conexión como lista y solicita recuperar la vista actual por API.
+
+Los eventos de catálogo, stock y pedidos se validan y deduplican por ID; se
+recuerdan hasta 500 IDs por sesión. Solo se muestran textos de tipo e identificador,
+no mensajes HTML del servidor. Los cambios cercanos se agrupan durante 500 ms
+antes de consultar. No se reconstruye stock sumando avisos: pueden perderse,
+duplicarse o llegar desordenados. Los clientes no reciben stock interno ni
+pedidos ajenos; el servidor aplica esas reglas también en HTTP.
+
+Ante un cierre recuperable se hacen hasta seis intentos consecutivos, con
+esperas de 1, 2, 4, 8 y 16 segundos más una pequeña variación aleatoria. Tras
+agotarlos aparece Reintentar conexión y continúa la recuperación periódica por
+API. La conexión y autenticación tienen un límite de ocho segundos. Se envía
+ping cada 20 segundos y se cierra para reintentar si no se recibe respuesta
+reciente. Los códigos 1008 y 1009 detienen los reintentos automáticos y provocan
+una comprobación de sesión; si esta sigue válida se muestra un aviso para revisar
+la configuración y se permite reintentar manualmente. Un 401 cierra la sesión.
+
+La vista actual se vuelve a consultar cada 60 segundos mientras la pestaña está
+visible, y al recuperar foco si ha pasado el intervalo mínimo. Esto sirve también
+cuando se pierde un aviso sin desconexión visible. Si la pestaña queda oculta,
+se cierra el canal y se pausa la recuperación; al volver se recupera estado y
+se reconecta. Sin red aparece un aviso; al restablecerse se recupera y reconecta.
+Cerrar sesión elimina conexión, temporizadores, avisos y solicitudes anteriores.
+
+### Formularios y datos pendientes
+
+No se sustituyen vistas automáticamente con un diálogo abierto. Catálogo tampoco
+aplica filtros editados pero todavía no enviados. Existencias conserva la cantidad
+sin confirmar y no recupera mientras se está editando su formulario. Pedidos
+conserva las líneas y el total estimado del borrador; el servidor seguirá fijando
+el total definitivo al confirmar. Los detalles abiertos se conservan igualmente.
+
+Cuando no puede actualizarse aparece Hay cambios pendientes. Cerrar el formulario
+o terminar/descartar el borrador y pulsar Actualizar datos. Esto solo consulta;
+no repite reposiciones, ajustes ni pedidos. También puede usarse la actualización
+propia de cada pantalla. El indicador Conectado describe el canal, no certifica
+que una consulta HTTP haya terminado correctamente: cada vista muestra sus errores.
+La caché de catálogo conserva los límites descritos en cache.md.
+
+### Preparación local y revisión
+
+Arrancar los dos servicios locales de compose.redis.yml si se necesitan desarrollo
+y pruebas. Para los avisos de desarrollo, Redis debe responder en el puerto 6379.
+Configurar WS_ENABLED=true y WS_ALLOWED_ORIGINS con el origen exacto de la web,
+según [la guía WebSocket](websockets.md), y reiniciar la API tras cambiar .env.
+Esta entrega no modifica automáticamente las credenciales ni los orígenes de .env.
+
+Para revisar sin escrituras: entrar en /app/, comprobar Tiempo real conectado,
+recorrer las pantallas y cerrar sesión. Una demostración entre ventanas puede
+usar dos ventanas visibles con sesiones separadas y una operación ficticia que
+se quiera guardar. Al confirmar una operación desde la aplicación normal sí se
+modifica la base configurada. No hacer cambios en productos reales solo para
+provocar un aviso. Con el canal desactivado o Redis caído, las consultas y
+operaciones HTTP siguen disponibles; no se garantiza actualización instantánea.
+
+### Evidencia
+
+Suite local completa con Redis real: 1026 pruebas superadas, sin omisiones, y
+pip check sin conflictos. Se realizaron 20 comprobaciones de navegador: 17 con
+WebSocket real y bus controlado en memoria, y tres con Redis Pub/Sub real en un
+canal exclusivo del entorno temporal. Incluyen autenticación sin token en URL,
+recuperación de catálogo, formularios y filtros conservados, borrador de pedido,
+ajuste pendiente, recuperación periódica con reloj controlado, cinco tamaños,
+limpieza de sesión, deduplicación, caída del bus, cambio perdido y reconexión,
+permisos de cliente, ámbito HTTP, cierre de sesión, pérdida/restauración de red
+y revocación de cuenta. Las tres comprobaciones de Redis real cubren catálogo,
+reposiciones y pedidos desde commit hasta actualización de la vista.
+
+No se detectaron excepciones JavaScript en los recorridos principales. Las
+escrituras se hicieron en bases PostgreSQL UUID exclusivas, eliminadas después;
+no se utilizaron los datos comerciales de phrenetic_dev. Redis real de navegador
+usó el puerto de pruebas 6380 y un canal único. El bus controlado se utilizó solo
+para provocar fallos y duplicados sin interrumpir Redis de desarrollo.

@@ -21,7 +21,7 @@ fuera de esta tarjeta.
 
 La ejecución de GitHub Actions de main sobre esta revisión terminó con
 **996 pruebas superadas en 22,31 segundos**, con PostgreSQL y Redis temporales:
-[ver ejecución](https://github.com/ivanmartinezsanchez/Zapateria_Phrenetic/actions/runs/46164584079).
+[ver ejecución](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/actions/runs/46164584079).
 La repetición local de esta verificación terminó con 996 superadas en 34,38
 segundos. Son tiempos de suite en entornos distintos, no una medida de latencia
 de la API. El informe JUnit se generó fuera del repositorio; no contiene una
@@ -29,10 +29,10 @@ copia del .env ni se utiliza como configuración del proyecto.
 
 | Requisito | Implementación y guía | Pruebas concretas | Entrega |
 |---|---|---|---|
-| JWT | [Rutas de autenticación](../app/api/auth.py), [tokens](../app/utils/tokens.py), [guía](autenticacion.md) | `test_auth_login.py::test_active_roles_can_log_in`, `test_tokens.py::test_expired_token_is_rejected`, `test_tokens.py::test_tampered_payload_is_rejected` y pruebas de `/auth/me` | [#33](https://github.com/ivanmartinezsanchez/Zapateria_Phrenetic/issues/33), [PR #73](https://github.com/ivanmartinezsanchez/Zapateria_Phrenetic/pull/73) |
-| Roles y permisos | [Dependencias](../app/api/dependencies.py), rutas comerciales y [matriz](permisos.md) | `test_permissions.py::test_internal_routes_enforce_permissions`, `test_order_visibility_list_totals_filters_and_csv`, `test_create_order_checks_owner_before_stock_changes` | [#34](https://github.com/ivanmartinezsanchez/Zapateria_Phrenetic/issues/34), [PR #74](https://github.com/ivanmartinezsanchez/Zapateria_Phrenetic/pull/74) |
-| Caché | [Servicio](../app/services/cache.py), [listado](../app/api/productos.py), [configuración y límites](cache.md) | `test_cache.py::test_cached_http_list_reduces_queries_and_preserves_authentication`, `test_confirmed_changes_invalidate_http_catalog`, `test_real_redis_expiration_and_shared_invalidation` | [#35](https://github.com/ivanmartinezsanchez/Zapateria_Phrenetic/issues/35), [PR #75](https://github.com/ivanmartinezsanchez/Zapateria_Phrenetic/pull/75) |
-| Tiempo real | [Canal](../app/api/ws.py), [eventos](../app/services/events.py), [guía](websockets.md) | `test_websockets.py::test_ws_broadcasts_stock_to_two_staff_connections`, `test_ws_filters_other_customer_orders_and_stock`, `test_ws_closes_when_token_expires_during_connection`, `test_confirmed_order_and_transition_emit_expected_events` | [#36](https://github.com/ivanmartinezsanchez/Zapateria_Phrenetic/issues/36), [PR #76](https://github.com/ivanmartinezsanchez/Zapateria_Phrenetic/pull/76) |
+| JWT | [Rutas de autenticación](../app/api/auth.py), [tokens](../app/utils/tokens.py), [guía](autenticacion.md) | `test_auth_login.py::test_active_roles_can_log_in`, `test_tokens.py::test_expired_token_is_rejected`, `test_tokens.py::test_tampered_payload_is_rejected` y pruebas de `/auth/me` | [#33](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/issues/33), [PR #73](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/pull/73) |
+| Roles y permisos | [Dependencias](../app/api/dependencies.py), rutas comerciales y [matriz](permisos.md) | `test_permissions.py::test_internal_routes_enforce_permissions`, `test_order_visibility_list_totals_filters_and_csv`, `test_create_order_checks_owner_before_stock_changes` | [#34](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/issues/34), [PR #74](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/pull/74) |
+| Caché | [Servicio](../app/services/cache.py), [listado](../app/api/productos.py), [configuración y límites](cache.md) | `test_cache.py::test_cached_http_list_reduces_queries_and_preserves_authentication`, `test_confirmed_changes_invalidate_http_catalog`, `test_real_redis_expiration_and_shared_invalidation` | [#35](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/issues/35), [PR #75](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/pull/75) |
+| Tiempo real | [Canal](../app/api/ws.py), [eventos](../app/services/events.py), [guía](websockets.md) | `test_websockets.py::test_ws_broadcasts_stock_to_two_staff_connections`, `test_ws_filters_other_customer_orders_and_stock`, `test_ws_closes_when_token_expires_during_connection`, `test_confirmed_order_and_transition_emit_expected_events` | [#36](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/issues/36), [PR #76](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/pull/76) |
 
 Los nombres de función sin prefijo de archivo pertenecen al archivo indicado
 al comienzo de su celda. Los casos parametrizados comprueban varias variantes

@@ -81,6 +81,8 @@ def test_role_changes_apply_to_existing_token(staff_client, db_session, auth_run
 
 
 INTERNAL_OPERATIONS = [
+    ("post", "/productos/9223372036854775807/reactivar", None),
+    ("post", "/variantes/9223372036854775807/reactivar", None),
     ("post", "/clientes/9223372036854775807/reactivar", None),
     ("post", "/clientes", {}), ("get", "/clientes", None),
     ("get", "/clientes/9223372036854775807", None),

@@ -17,12 +17,12 @@ def test_frontend_entry_serves_login_without_changing_openapi(client):
     specification = client.get("/openapi.json").json()
     operations = sum(method in {"get", "post", "put", "delete", "patch"}
                      for item in specification["paths"].values() for method in item)
-    assert operations == 27
+    assert operations == 29
 
 
 @pytest.mark.parametrize("path,mime", [
-    ("css/styles.css", "text/css"), ("js/app.js", "javascript"),
-    ("js/auth.js", "javascript"), ("js/api.js", "javascript"), ("js/format.js", "javascript"), ("js/clients.js", "javascript"), ("js/dialogs.js", "javascript"), ("js/catalog.js", "javascript"), ("js/stock.js", "javascript"), ("js/orders.js", "javascript"),
+    ("assets/phreneticshoes-logo.png", "image/png"), ("assets/phrenetic-lion.png", "image/png"), ("css/styles.css", "text/css"), ("js/app.js", "javascript"),
+    ("js/auth.js", "javascript"), ("js/api.js", "javascript"), ("js/format.js", "javascript"), ("js/clients.js", "javascript"), ("js/dialogs.js", "javascript"), ("js/catalog.js", "javascript"), ("js/stock.js", "javascript"), ("js/orders.js", "javascript"), ("js/live.js", "javascript"),
 ])
 def test_frontend_assets_have_correct_mime_and_no_store(client, path, mime):
     response = client.get("/app/" + path)

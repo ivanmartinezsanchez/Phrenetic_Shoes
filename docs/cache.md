@@ -25,7 +25,7 @@ El despliegue requerirá configurar red y credenciales por separado.
 ## Arrancar, comprobar y detener
 
 Abrir Docker Desktop y esperar a que esté funcionando con contenedores Linux.
-En una terminal situada en la raíz de Zapateria_Phrenetic:
+En una terminal situada en la raíz de Phrenetic_Shoes:
 
 ```bash
 docker compose -f compose.redis.yml config --quiet
