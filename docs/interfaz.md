@@ -33,8 +33,9 @@ del servidor y no se duplica en el código de las pantallas.
 
 Clientes está disponible para administradores y operadores en #clientes.
 Permite consultar, crear, editar, desactivar y reactivar fichas mediante la API existente.
-Catálogo, Existencias y Pedidos siguen como próximos; sus pantallas, CSV y
-recepción de WebSocket corresponden a los siguientes bloques de #39.
+Catálogo está disponible para todas las cuentas autenticadas, con gestión solo
+para personal. Existencias, Pedidos, CSV y recepción de WebSocket en pantalla
+corresponden a los siguientes bloques de #39.
 
 ## Decisión técnica — 28 de noviembre de 2026
 
@@ -62,13 +63,14 @@ frontend/
   js/app.js        Navegación, permisos visibles, resumen y eventos de interfaz.
   js/format.js     Presentación exacta de importes decimales como euros.
   js/clients.js    Listado, filtros, páginas y formularios de clientes.
+  js/catalog.js    Modelos, variantes, filtros, páginas y formularios de catálogo.
   js/dialogs.js    Recorrido de teclado contenido en los diálogos.
 ```
 
 app/main.py monta exclusivamente frontend/ en /app y redirige la raíz.
 No publica la raíz del repositorio. Se prueban rutas, MIME, cabeceras y que
 .env, código Python y SQL no sean accesibles a través del montaje estático.
-Los enlaces usan #inicio, #cuenta y #clientes. Se reutilizan las rutas comerciales existentes.
+Los enlaces usan #inicio, #cuenta, #clientes y #catalogo. Se reutilizan las rutas comerciales existentes.
 
 ## Llamadas a la API
 
@@ -230,3 +232,69 @@ Reactivación: el personal puede pulsar Reactivar en una ficha inactiva y confir
 Se envía POST /clientes/{id}/reactivar; conserva datos e historial y no habilita
 una cuenta de usuario desactivada por separado. Con filtro de inactivos, la ficha
 reactivada deja de aparecer; cambiar a Activos o Todos para consultarla.
+
+## Bloque Catálogo de #39
+
+Abrir /app/ e iniciar sesión. Seleccionar Catálogo en el menú de ordenador o móvil.
+El personal puede consultar todos los estados. Una cuenta cliente recibe desde
+la API únicamente modelos activos con variantes activas y stock positivo.
+
+### Consultar y filtrar
+
+1. Introducir parte del nombre y/o seleccionar talla 36–40 y color verde,
+   amarillo o rojo. Pulsar Aplicar filtros. Los filtros sobre variantes deben
+   coincidir en la misma variante; las tarjetas muestran solo las coincidentes.
+2. El personal dispone además de disponibilidad y estado del modelo. No disponible
+   incluye variantes sin stock o inactivas y variantes de modelos inactivos.
+3. Limpiar filtros restablece el formulario y vuelve a la primera página.
+   Sin filtros de variante, un modelo sin variantes puede aparecer para el personal.
+4. Elegir 5, 10 o 20 modelos por página y usar anterior/siguiente. La paginación
+   cuenta modelos, no variantes. Actualizar catálogo recupera información de la API.
+
+Cada tarjeta presenta nombre, marca, descripción y precio final en EUR con IVA
+incluido, común a todas sus variantes. La tabla incluye SKU, talla, color, stock
+actual y disponibilidad. En móvil la tabla se desplaza horizontalmente dentro
+de su tarjeta. Los importes se presentan y envían como texto decimal.
+
+### Gestionar como administrador u operador
+
+- Nuevo modelo: nombre y precio obligatorios; marca y descripción opcionales.
+  El precio admite coma o punto decimal, hasta dos decimales, mayor que cero y
+  como máximo 99999999,99. La API valida de nuevo los datos. POST /productos.
+- Editar modelo: primero se consulta GET /productos/{id}. Si tiene variantes,
+  el nombre queda de solo lectura para conservar los SKU. PUT /productos/{id}
+  sustituye nombre, precio, marca y descripción. Los campos opcionales vacíos
+  se envían como null. El precio histórico de los pedidos no se modifica.
+- Añadir variante: solo aparece en modelos activos. Elegir talla y color e
+  introducir stock inicial entero no negativo (máximo 2147483647). POST /variantes.
+  PostgreSQL genera el SKU; no se envía desde el navegador. Una combinación
+  repetida produce 409. El mapa de SKU reconoce CristianVarela, WaveSound y
+  MonicaOsmo. Otros nombres pueden guardarse como modelos, pero necesitan ampliar
+  el mapa antes de admitir variantes; la API devuelve 409 y se explica en pantalla.
+- Desactivar modelo o variante: requiere confirmación; Cancelar no escribe.
+  DELETE /productos/{id} o DELETE /variantes/{id} conserva stock e historial.
+  Un modelo inactivo impide comprar todas sus variantes aunque estas sigan activas.
+  Esta entrega reutiliza las bajas existentes: no añade reactivación de catálogo.
+  Editar no reactiva. La reactivación de Clientes es una operación distinta.
+
+Las reposiciones y ajustes quedan para Existencias. La consulta de stock se
+actualiza por API; la recepción automática de eventos en pantalla sigue pendiente.
+
+### Errores, sesión y verificación
+
+Durante el guardado se bloquea el doble envío. Un resultado incierto de escritura
+no se reintenta automáticamente: cerrar y actualizar antes de repetir. Abortar
+una petición no garantiza revertir una operación ya recibida por el servidor.
+Al navegar o cerrar sesión se cancelan lecturas, se ignoran respuestas anteriores
+y se limpian los datos al cambiar de sesión. Los nombres y descripciones se
+insertan como texto. La API conserva los permisos aunque alguien manipule la web.
+
+Se comprobaron 18 escenarios de navegador con una API real y PostgreSQL temporal:
+listado y precio, nombres con HTML como texto, paginación, filtros combinados,
+edición y precio inválido, alta y renombrado sin variantes, modelo sin código SKU,
+alta de variante, duplicado, cancelar baja, baja de variante, baja de modelo,
+filtro de inactivos, fallo de lectura y recuperación, escritura incierta,
+cinco anchos de pantalla y sesión cliente. Se simularon los fallos de red; las
+operaciones restantes usaron la base UUID exclusiva, eliminada al terminar.
+No se detectaron excepciones JavaScript. Se conserva el alcance de accesibilidad
+explicado arriba: estas comprobaciones no equivalen a una auditoría WCAG completa.

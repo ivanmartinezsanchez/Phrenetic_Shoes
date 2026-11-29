@@ -165,3 +165,11 @@ modelo de forma persistente: utilizar un modelo de prueba cuando se quiera ensay
 El servicio bloquea la fila del modelo durante edición y baja lógica para coordinar
 operaciones concurrentes. Los eventos de registro no contienen los datos enviados.
 Estas operaciones no ejecutan cambios de estructura de la base de datos.
+
+## Desde la interfaz web
+
+Abrir http://127.0.0.1:8011/app/ e iniciar sesión. Seleccionar Catálogo.
+Las cuentas cliente solo consultan disponibilidad; administradores y operadores
+pueden gestionar modelos y variantes. Consultar [el recorrido de Catálogo](interfaz.md#bloque-catálogo-de-39)
+para campos, filtros, reglas de SKU, confirmación de bajas y tratamiento de errores.
+Las reposiciones y ajustes de stock en pantalla corresponden al siguiente bloque.
