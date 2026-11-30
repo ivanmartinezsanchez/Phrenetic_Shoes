@@ -195,3 +195,7 @@ Stack independiente con API e interfaz, PostgreSQL, Redis y trabajador de correo
 opcional, desactivado por defecto. Datos nativos y datos Docker separados.
 Seguir el [manual de Docker](docs/docker.md) para construir, preparar el esquema,
 crear el administrador y conservar los datos entre reinicios.
+
+## Comprobar contenedores en integración continua
+
+El workflow Contenedores construye y comprueba la imagen en cada PR hacia main, con datos ficticios y recursos aislados. Ver [la guía de CI Docker](docs/ci-contenedores.md).

@@ -1,0 +1,49 @@
+name: Contenedores
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  containers:
+    name: Docker y recorrido integrado
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.10"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar herramientas del proyecto
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+
+      - name: Comprobar Docker y Compose
+        run: |
+          docker version
+          docker compose version
+
+      - name: Construir y comprobar los contenedores aislados
+        run: python scripts/check_docker.py --output "$RUNNER_TEMP/phrenetic-container-ci-results"
+
+      - name: Conservar el informe y el diagnóstico si existe
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contenedores-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/phrenetic-container-ci-results/
+          retention-days: 7
+          if-no-files-found: warn
