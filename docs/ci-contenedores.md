@@ -87,8 +87,14 @@ sujeto a las condiciones y límites vigentes de la cuenta.
 
 El ejecutor completo se ha probado localmente con Docker Desktop Linux: imagen,
 salud de servicios, recorrido, MFA simulado, persistencia y limpieza correctos.
-Las cuatro pruebas rápidas del ejecutor pasan. La primera ejecución real del
-nuevo workflow en GitHub queda pendiente de publicar su rama y abrir la PR.
+Las cuatro pruebas rápidas del ejecutor pasan. La primera ejecución real del nuevo workflow en GitHub también pasó en la
+PR #89; su artefacto resultado.json acredita la revisión y el ID de imagen
+probados y cleanup=passed. La suite habitual superó 1133 pruebas.
+
+- [Recorrido Docker en GitHub](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/actions/runs/46527980644).
+- [Suite PostgreSQL y pytest](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/actions/runs/46527980328).
+
+Comprobar ambos checks de nuevo si la PR recibe cambios antes de integrarla.
 
 Referencias: [orden de arranque y healthchecks de Compose](https://docs.docker.com/compose/how-tos/startup-order/),
 [sintaxis de workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax),
