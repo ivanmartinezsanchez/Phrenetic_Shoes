@@ -185,3 +185,13 @@ fallos de envío, JWT y bloqueo HTTP/WebSocket tras caducar.
 | frontend/js/app.js | Formularios y mensajes de registro y acceso. |
 
 [Usuarios](usuarios.md) · [Permisos](permisos.md) · [Pruebas](pruebas.md)
+
+
+## Gmail por HTTPS en Render
+
+MFA_EMAIL_TRANSPORT=smtp conserva el envío local por contraseña de aplicación.
+MFA_EMAIL_TRANSPORT=gmail_api selecciona renovación OAuth y envío HTTPS, sin
+fallback SMTP y sin cambiar remitente o destinatario. Render Free necesita esta
+segunda opción. Configuración y autorización: [Gmail API](gmail-api.md).
+Las credenciales OAuth son distintas de la contraseña de aplicación; la entrega
+real por la API se comprueba después de autorizar la cuenta remitente.

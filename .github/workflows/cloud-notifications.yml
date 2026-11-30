@@ -1,0 +1,61 @@
+name: Avisos cloud
+
+on:
+  workflow_dispatch:
+    inputs:
+      send:
+        description: Enviar hasta 20 avisos pendientes; desmarcado solo consulta estados
+        type: boolean
+        default: false
+  schedule:
+    # Dos pasadas por hora; no es una garantía de puntualidad de GitHub.
+    - cron: "17,47 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-notifications
+  cancel-in-progress: false
+
+jobs:
+  notifications:
+    # Desactivado hasta configurar la variable y secretos con autorización.
+    if: github.event_name == 'workflow_dispatch' || vars.CLOUD_NOTIFICATIONS_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      DB_HOST: ${{ secrets.CLOUD_DB_HOST }}
+      DB_PORT: "5432"
+      DB_NAME: phrenetic_cloud
+      DB_USER: ${{ secrets.CLOUD_WORKER_DB_USER }}
+      DB_PASSWORD: ${{ secrets.CLOUD_WORKER_DB_PASSWORD }}
+      DB_SSLMODE: verify-full
+      DB_SSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
+      CACHE_ENABLED: "false"
+      WS_ENABLED: "false"
+      NOTIFICATIONS_ENABLED: "true"
+      NOTIFICATIONS_TEST_TO: ${{ secrets.CLOUD_NOTIFICATIONS_TEST_TO }}
+      RESEND_API_KEY: ${{ secrets.CLOUD_RESEND_API_KEY }}
+      ALLOW_CLOUD_SEND: ${{ (github.event_name == 'schedule' || inputs.send) && 'true' || 'false' }}
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.10"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Instalar dependencias
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Consultar o procesar una pasada de avisos
+        shell: bash
+        run: |
+          args=(--limit 20)
+          if [ "$ALLOW_CLOUD_SEND" = true ]; then
+            args+=(--send)
+          fi
+          python -m app.deliver_notifications "${args[@]}"

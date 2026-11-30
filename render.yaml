@@ -1,0 +1,59 @@
+# Plantilla Free: revisar el resumen de costes antes de crear recursos.
+# No crea PostgreSQL/Redis de pago; sus conexiones se introducen después.
+services:
+  - type: web
+    name: phrenetic-shoes
+    runtime: docker
+    plan: free
+    numInstances: 1
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_NAME
+        value: phrenetic_cloud
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSLMODE
+        value: verify-full
+      - key: DB_SSLROOTCERT
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: CACHE_ENABLED
+        value: "true"
+      - key: CACHE_TIMEOUT_SECONDS
+        value: "2"
+      - key: CACHE_NAMESPACE
+        value: phrenetic:render
+      - key: CACHE_REDIS_URL
+        sync: false
+      - key: WS_ENABLED
+        value: "true"
+      - key: WS_ALLOWED_ORIGINS
+        sync: false
+      - key: MFA_REQUIRED
+        value: "true"
+      - key: MFA_EMAIL_TRANSPORT
+        value: gmail_api
+      - key: MFA_SMTP_USER
+        sync: false
+      - key: MFA_GMAIL_CLIENT_ID
+        sync: false
+      - key: MFA_GMAIL_CLIENT_SECRET
+        sync: false
+      - key: MFA_GMAIL_REFRESH_TOKEN
+        sync: false
+      - key: NOTIFICATIONS_ENABLED
+        value: "false"
+      - key: NOTIFICATIONS_TEST_TO
+        value: ""

@@ -137,5 +137,9 @@ def isolated_notifications(monkeypatch):
 @pytest.fixture(autouse=True)
 def isolated_mfa(monkeypatch):
     monkeypatch.setenv("MFA_REQUIRED","false")
+    monkeypatch.setenv("MFA_EMAIL_TRANSPORT","smtp")
+    monkeypatch.setenv("MFA_GMAIL_CLIENT_ID","")
+    monkeypatch.setenv("MFA_GMAIL_CLIENT_SECRET","")
+    monkeypatch.setenv("MFA_GMAIL_REFRESH_TOKEN","")
     monkeypatch.setenv("MFA_SMTP_USER","")
     monkeypatch.setenv("MFA_SMTP_PASSWORD","")

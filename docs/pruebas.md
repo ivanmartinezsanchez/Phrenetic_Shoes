@@ -407,3 +407,14 @@ repetida conservaron datos. El stack normal de 8013 se actualizó con 008 sin
 modificar PostgreSQL nativo; no se enviaron correos reales en esta prueba Docker.
 
 Comprobación manual posterior: el propietario creó su administrador permanente en phrenetic_container y confirmó acceso desde la interfaz de 8013 con el código recibido por correo. Esta prueba real es distinta del recorrido automatizado con SMTP simulado. No se copiaron las cuentas nativas.
+
+## Preparación Render, Gmail API y TLS (#44)
+
+1158 pruebas superadas con PostgreSQL y Redis de pruebas reales. Incluyen 25
+casos nuevos de renovación y envío Gmail con HTTP simulado, errores y TLS en
+la URL SQLAlchemy. Las credenciales OAuth son ficticias y no se envían correos.
+El recorrido Docker aislado volvió a pasar, incluida persistencia y limpieza.
+La plantilla Render solo declara un servicio web Free; las variables de
+autorización quedan pendientes y el job periódico no se activa sin configuración.
+No se han creado recursos cloud. La entrega real por Gmail API y las conexiones
+con Neon y Upstash se verifican después de autorizar y configurar las cuentas.

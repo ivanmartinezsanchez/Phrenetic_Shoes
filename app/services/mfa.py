@@ -29,13 +29,19 @@ def digest(code,challenge_id,jwt_settings):
 
 def send_code(recipient,code):
     settings=MFASettings()
-    if not settings.MFA_SMTP_USER or not settings.MFA_SMTP_PASSWORD.get_secret_value():
+    if not settings.MFA_SMTP_USER:
         raise RuntimeError('Correo MFA no configurado')
     message=EmailMessage()
     message['From']='PhreneticShoes <'+settings.MFA_SMTP_USER+'>'
     message['To']=recipient
     message['Subject']='PhreneticShoes · Código de acceso de administrador'
     message.set_content('Tu código de acceso es: '+code+'\nCaduca en 5 minutos y solo se puede usar una vez.\nSi no has solicitado entrar, ignora este mensaje.')
+    if settings.MFA_EMAIL_TRANSPORT == "gmail_api":
+        from app.services.gmail_delivery import send_gmail_message
+        send_gmail_message(message, settings)
+        return
+    if not settings.MFA_SMTP_PASSWORD.get_secret_value():
+        raise RuntimeError('Correo MFA no configurado')
     # Gmail requiere credencial de aplicación/OAuth, nunca la contraseña normal.
     with smtplib.SMTP_SSL('smtp.gmail.com',465,context=ssl.create_default_context(),timeout=settings.MFA_SMTP_TIMEOUT_SECONDS) as smtp:
         smtp.login(settings.MFA_SMTP_USER,settings.MFA_SMTP_PASSWORD.get_secret_value().replace(' ',''))

@@ -16,6 +16,7 @@ def build_database_url(settings: Settings, database_name: str) -> URL:
         host=settings.DB_HOST,
         port=settings.DB_PORT,
         database=database_name,
+        query={"sslmode": settings.DB_SSLMODE, **({"sslrootcert": settings.DB_SSLROOTCERT} if settings.DB_SSLROOTCERT else {})},
     )
 
 

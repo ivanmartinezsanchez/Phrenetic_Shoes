@@ -199,3 +199,11 @@ crear el administrador y conservar los datos entre reinicios.
 ## Comprobar contenedores en integración continua
 
 El workflow Contenedores construye y comprueba la imagen en cada PR hacia main, con datos ficticios y recursos aislados. Ver [la guía de CI Docker](docs/ci-contenedores.md).
+
+
+## Preparación de despliegue Free
+
+Ruta elegida: Render para API/interfaz Docker, Neon para PostgreSQL y Upstash
+para Redis. El código incluye Gmail API HTTPS opcional y TLS de PostgreSQL.
+Las plantillas no crean recursos ni activan avisos periódicos por sí solas.
+Seguir [el plan de despliegue](docs/despliegue.md) y [la autorización Gmail](docs/gmail-api.md).
