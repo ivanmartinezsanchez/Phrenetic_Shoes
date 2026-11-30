@@ -48,3 +48,7 @@ dmypy.json
 # Configuracion privada
 .env.*
 !.env.example
+
+# Secretos y configuración local de Docker
+.docker/
+.env.compose

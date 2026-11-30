@@ -1,0 +1,22 @@
+# Contexto por lista de permitidos: nunca transferir claves ni datos locales.
+**
+!Dockerfile
+!requirements.txt
+!app/
+!app/**
+!frontend/
+!frontend/**
+!database/
+database/**
+!database/001_esquema.sql
+!database/004_usuarios.sql
+!database/005_cristianvarela.sql
+!database/006_notificaciones.sql
+!database/007_reintentos_notificaciones.sql
+!database/008_cuentas_temporales_mfa.sql
+app/tests/
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*.pem
+**/*.key

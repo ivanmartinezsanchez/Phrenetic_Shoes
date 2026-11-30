@@ -378,3 +378,32 @@ al terminar: acceso administrativo con código incorrecto y correcto; registro
 de administrador con su propio destinatario; bloqueo al caducar; formularios
 sin desbordamiento horizontal a 820, 390 y 320 píxeles. Sin excepciones JavaScript.
 La comprobación manual del envío real también se ha completado: Gmail aceptó la conexión SMTP con TLS y el usuario confirmó que recibió el código y pudo entrar con su administrador existente. La cuenta conserva su permanencia. Esta evidencia manual complementa los tests con SMTP simulado; no verifica la entrega de todos los proveedores o buzones posibles.
+
+
+## Ejecución Docker local (#42)
+
+1112 pruebas superadas con PostgreSQL y Redis reales. La preparación del esquema
+se comparte conservando el destino exclusivo de tests. Las pruebas nuevas
+verifican secretos generados sin sobrescribir, carga y rechazo de secretos
+inválidos, y negativa del comando Docker a operar sobre PostgreSQL nativo.
+
+Un proyecto Compose UUID de copia limpia verificó construcción, instalación,
+usuario no-root, rol sin administración, login y recorrido CRUD/pedidos,
+eventos WebSocket, conservación tras recrear contenedores y esquema repetible.
+Se comprobó la ausencia de .env, tests y scripts de datos de ejemplo en la
+imagen. El trabajador opcional se ejecutó con clave ficticia y cero avisos.
+No se enviaron correos reales. Los recursos exclusivos de prueba se eliminaron.
+Ver [manual de Docker](docker.md). La comprobación de contenedores en Actions
+permanece en #43.
+
+
+### Docker y MFA integrados
+
+La validación actual cubre 1129 casos: 1128 de la suite y la comprobación opcional
+de Redis real ejecutada aparte. El recorrido Docker desde copia limpia verificó
+también registro de tres horas, código administrativo, destinatario, uso único
+y bloqueo al caducar, con SMTP sustituido. La persistencia y la preparación
+repetida conservaron datos. El stack normal de 8013 se actualizó con 008 sin
+modificar PostgreSQL nativo; no se enviaron correos reales en esta prueba Docker.
+
+Comprobación manual posterior: el propietario creó su administrador permanente en phrenetic_container y confirmó acceso desde la interfaz de 8013 con el código recibido por correo. Esta prueba real es distinta del recorrido automatizado con SMTP simulado. No se copiaron las cuentas nativas.

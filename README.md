@@ -188,3 +188,10 @@ reactivada deja de aparecer; cambiar a Activos o Todos para consultarla.
 Integración de Resend con avisos persistidos junto al pedido y envío separado.
 Desactivada por defecto; esta entrega solo admite destinatario de pruebas.
 Preparación, comandos y límites en [Integración externa](docs/integracion-externa.md).
+
+## Ejecución con Docker
+
+Stack independiente con API e interfaz, PostgreSQL, Redis y trabajador de correo
+opcional, desactivado por defecto. Datos nativos y datos Docker separados.
+Seguir el [manual de Docker](docs/docker.md) para construir, preparar el esquema,
+crear el administrador y conservar los datos entre reinicios.

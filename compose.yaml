@@ -1,0 +1,121 @@
+name: phrenetic-shoes
+
+x-app: &app
+  image: phrenetic-shoes:local
+  build: .
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  restart: "no"
+
+x-env: &app-env
+  PHRENETIC_CONTAINER: "1"
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_NAME: phrenetic_container
+  DB_USER: phrenetic_app
+  DB_PASSWORD_FILE: /run/secrets/app_db_password
+  CACHE_ENABLED: "true"
+  CACHE_NAMESPACE: phrenetic:docker
+  CACHE_REDIS_URL: redis://redis:6379/0
+  TEST_CACHE_REDIS_URL: redis://redis:6379/1
+  WS_ENABLED: "true"
+  WS_ALLOWED_ORIGINS: ${DOCKER_WS_ALLOWED_ORIGINS:?Ejecutar python -m app.container_setup}
+  NOTIFICATIONS_ENABLED: ${DOCKER_NOTIFICATIONS_ENABLED:-false}
+  NOTIFICATIONS_TEST_TO: ${NOTIFICATIONS_TEST_TO:-}
+
+services:
+  db:
+    image: postgres:18.6-bookworm@sha256:f1ea2a1a4fb7b68d4836be1fdcb8a6466a89b072158bf9d97663600538c294c5
+    environment:
+      POSTGRES_DB: phrenetic_container
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U postgres -d phrenetic_container"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: "no"
+
+  redis:
+    image: redis:8.10-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+    command: [redis-server, --save, "", --appendonly, "no", --maxmemory, 64mb, --maxmemory-policy, allkeys-lru]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: "no"
+
+  schema:
+    <<: *app
+    profiles: [setup]
+    command: [python, -m, app.db.prepare_container, --apply]
+    environment:
+      <<: *app-env
+      DB_USER: postgres
+      DB_PASSWORD_FILE: /run/secrets/postgres_password
+      APP_DB_PASSWORD_FILE: /run/secrets/app_db_password
+    secrets: [postgres_password, app_db_password]
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    <<: *app
+    environment:
+      <<: *app-env
+      JWT_SECRET_KEY_FILE: /run/secrets/jwt_secret
+      MFA_REQUIRED: ${DOCKER_MFA_REQUIRED:-true}
+      MFA_SMTP_USER: ${DOCKER_MFA_SMTP_USER:-}
+      MFA_SMTP_PASSWORD_FILE: /run/secrets/mfa_smtp_password
+    secrets: [app_db_password, jwt_secret, mfa_smtp_password]
+    ports:
+      - "127.0.0.1:${DOCKER_HTTP_PORT:-8013}:8000"
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -m, app.container_health]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  worker:
+    <<: *app
+    # Compose requiere escritura para materializar un secreto de origen environment.
+    # El código sigue siendo propiedad de root; UID 10001 no puede modificarlo.
+    read_only: false
+    profiles: [mail]
+    command: [python, -m, app.deliver_notifications, --send, --watch, --limit, "1"]
+    environment:
+      <<: *app-env
+      WS_ENABLED: "false"
+      CACHE_ENABLED: "false"
+      NOTIFICATIONS_ENABLED: ${DOCKER_NOTIFICATIONS_ENABLED:-false}
+      NOTIFICATIONS_TEST_TO: ${NOTIFICATIONS_TEST_TO:-}
+      RESEND_API_KEY_FILE: /run/secrets/resend_api_key
+    secrets: [app_db_password, resend_api_key]
+    depends_on:
+      db: {condition: service_healthy}
+
+secrets:
+  postgres_password:
+    file: .docker/secrets/postgres_password
+  app_db_password:
+    file: .docker/secrets/app_db_password
+  jwt_secret:
+    file: .docker/secrets/jwt_secret
+  mfa_smtp_password:
+    file: .docker/secrets/mfa_smtp_password
+  resend_api_key:
+    environment: RESEND_API_KEY
+
+volumes:
+  db_data:
