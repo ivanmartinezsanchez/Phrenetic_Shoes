@@ -1,4 +1,5 @@
 from urllib.parse import urlsplit
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -15,6 +16,8 @@ class Settings(BaseSettings):
     DB_USER: str = Field(min_length=1)
     DB_PASSWORD: SecretStr = Field(min_length=1)
 
+    DB_SSLMODE: Literal["disable", "allow", "prefer", "require", "verify-ca", "verify-full"] = "prefer"
+    DB_SSLROOTCERT: str = ""
     TEST_DATABASE_NAME: str = "phrenetic_test"
 
     model_config = SettingsConfigDict(
@@ -179,6 +182,10 @@ class NotificationSettings(BaseSettings):
 
 
 class MFASettings(BaseSettings):
+    MFA_EMAIL_TRANSPORT: Literal["smtp", "gmail_api"] = "smtp"
+    MFA_GMAIL_CLIENT_ID: SecretStr = SecretStr("")
+    MFA_GMAIL_CLIENT_SECRET: SecretStr = SecretStr("")
+    MFA_GMAIL_REFRESH_TOKEN: SecretStr = SecretStr("")
     MFA_REQUIRED: bool = True
     MFA_SMTP_USER: str = ""
     MFA_SMTP_PASSWORD: SecretStr = SecretStr("")
@@ -192,4 +199,13 @@ class MFASettings(BaseSettings):
         if not value:return value
         value=str(TypeAdapter(EmailStr).validate_python(value)).lower()
         if not value.endswith('@gmail.com'):raise ValueError('Configurar una cuenta Gmail para el envío')
+        return value
+
+
+    @field_validator("MFA_GMAIL_CLIENT_ID", "MFA_GMAIL_CLIENT_SECRET", "MFA_GMAIL_REFRESH_TOKEN")
+    @classmethod
+    def oauth_value(cls, value):
+        raw = value.get_secret_value()
+        if len(raw) > 8192 or any(char.isspace() for char in raw) or "\x00" in raw:
+            raise ValueError("Credencial OAuth inválida")
         return value
