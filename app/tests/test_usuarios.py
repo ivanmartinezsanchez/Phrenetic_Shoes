@@ -132,7 +132,7 @@ def test_public_user_response_excludes_credentials(role, customer_id):
     user = account(rol=role, cliente_id=customer_id, id=1, activo=True,
                    fecha_creacion=datetime(2026, 11, 28, tzinfo=timezone.utc))
     response = UsuarioRead.model_validate(user)
-    expected = {'id', 'nombre', 'email', 'rol', 'activo', 'fecha_creacion', 'cliente_id'}
+    expected = {'id', 'nombre', 'email', 'rol', 'activo', 'fecha_creacion', 'cliente_id', 'fecha_expiracion'}
     assert set(response.model_dump()) == expected
     assert set(UsuarioRead.model_json_schema()['properties']) == expected
     assert TEST_HASH not in response.model_dump_json()

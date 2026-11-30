@@ -11,6 +11,7 @@ class RegistroCreate(ClienteCreate):
         "telefono": None, "password": "Una contraseña ficticia de ejemplo",
     }]})
 
+    rol: Literal["admin", "operador", "cliente"] = "cliente"
     password: SecretStr
 
     @field_validator("password", mode="before")
@@ -43,3 +44,22 @@ class TokenRead(BaseModel):
     access_token: str = Field(min_length=1)
     token_type: Literal["bearer"] = "bearer"
     expires_in: StrictInt = Field(gt=0)
+
+
+class MFAChallengeRead(BaseModel):
+    mfa_required: Literal[True] = True
+    challenge_id: str
+    expires_in: int
+
+
+class MFAVerify(BaseModel):
+    model_config = ConfigDict(extra="forbid",hide_input_in_errors=True)
+    challenge_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    codigo: SecretStr
+
+    @field_validator('codigo')
+    @classmethod
+    def code_format(cls,value):
+        import re
+        if not re.fullmatch(r'[0-9]{6}',value.get_secret_value()):raise ValueError('Introduce los seis dígitos')
+        return value

@@ -176,3 +176,20 @@ class NotificationSettings(BaseSettings):
         if self.NOTIFICATIONS_LEASE_SECONDS < 4 * self.NOTIFICATIONS_TIMEOUT_SECONDS + 10:
             raise ValueError("La reserva debe superar el presupuesto de timeout de la petición")
         return self
+
+
+class MFASettings(BaseSettings):
+    MFA_REQUIRED: bool = True
+    MFA_SMTP_USER: str = ""
+    MFA_SMTP_PASSWORD: SecretStr = SecretStr("")
+    MFA_SMTP_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=10, allow_inf_nan=False)
+    model_config = SettingsConfigDict(env_file=".env",env_file_encoding="utf-8",extra="ignore",hide_input_in_errors=True)
+
+    @field_validator('MFA_SMTP_USER')
+    @classmethod
+    def sender(cls,value):
+        from pydantic import EmailStr,TypeAdapter
+        if not value:return value
+        value=str(TypeAdapter(EmailStr).validate_python(value)).lower()
+        if not value.endswith('@gmail.com'):raise ValueError('Configurar una cuenta Gmail para el envío')
+        return value

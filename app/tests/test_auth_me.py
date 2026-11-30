@@ -39,7 +39,7 @@ def test_me_returns_only_public_fields_for_each_role(client, db_session, account
     assert data == {
         'id': account.id, 'nombre': account.nombre, 'email': account.email,
         'rol': role, 'activo': True, 'fecha_creacion': data['fecha_creacion'],
-        'cliente_id': account.cliente_id,
+        'cliente_id': account.cliente_id, 'fecha_expiracion':None,
     }
     assert data['fecha_creacion']
     assert account.password_hash not in response.text and 'password_hash' not in response.text

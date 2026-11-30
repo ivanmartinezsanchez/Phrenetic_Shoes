@@ -132,3 +132,10 @@ def isolated_notifications(monkeypatch):
     monkeypatch.setenv("NOTIFICATIONS_ENABLED", "false")
     monkeypatch.setenv("RESEND_API_KEY", "")
     monkeypatch.setenv("NOTIFICATIONS_TEST_TO", "")
+
+
+@pytest.fixture(autouse=True)
+def isolated_mfa(monkeypatch):
+    monkeypatch.setenv("MFA_REQUIRED","false")
+    monkeypatch.setenv("MFA_SMTP_USER","")
+    monkeypatch.setenv("MFA_SMTP_PASSWORD","")

@@ -8,3 +8,5 @@ from app.modelos.usuario import Usuario
 from app.modelos.notificacion import Notificacion
 
 __all__ = ["Cliente", "Producto", "Variante", "Pedido", "DetallePedido", "Usuario", "Notificacion"]
+
+from app.modelos.desafio_mfa import DesafioMFA

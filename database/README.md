@@ -228,3 +228,16 @@ después de 006, con trabajadores detenidos. No modifica datos comerciales.
 Los casos inciertos anteriores pasan a revisión sin reenvío. La preparación de
 tests añade esta actualización cuando falta. No usar trabajadores antiguos tras
 la ampliación. Detalle y comandos en [la guía](../docs/integracion-externa.md).
+
+## Cuentas temporales y desafíos de acceso (008)
+
+En una base ya preparada hasta 007, ejecutar una vez el archivo completo
+`008_cuentas_temporales_mfa.sql`, comprobando antes `SELECT current_database()`.
+No repetir 001 ni 002. Añade `usuarios.fecha_expiracion` nullable y la tabla
+`desafios_mfa`. Las cuentas existentes conservan sus datos y quedan permanentes
+con NULL; no se cambian contraseñas, roles ni relaciones comerciales.
+Las nuevas cuentas del registro público caducan a las tres horas por lógica de
+aplicación. El arranque de la API no aplica esta actualización automáticamente.
+En una instalación nueva, completar también 005, 006, 007 y 008 por orden.
+La preparación de tests incorpora 008 exclusivamente en la base de pruebas.
+Consultar [autenticación](../docs/autenticacion.md) para SMTP y verificaciones.

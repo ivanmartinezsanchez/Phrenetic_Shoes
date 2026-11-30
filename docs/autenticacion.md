@@ -1,232 +1,187 @@
-# Registro e inicio de sesión con JWT
+# Registro, sesión JWT y doble factor
 
-## Alcance
+## Qué permite la aplicación
 
-La autenticación permite registrar cuentas de cliente, iniciar sesión y consultar
-la cuenta autenticada. La tabla usuarios y el alta local del administrador se
-explican en [usuarios](usuarios.md).
+El registro público permite elegir `cliente`, `operador` o `admin`. Es una
+decisión expresa del proyecto: una persona que elija administrador recibe los
+permisos reales de ese rol, sin aprobación posterior. El código por correo
+comprueba el acceso al buzón; no acredita que esa persona sea personal de la tienda.
 
-| Ruta | Acceso | Función |
+Todas las cuentas creadas mediante el registro duran tres horas desde el alta.
+Al vencer se bloquean el inicio de sesión, las peticiones autenticadas y el canal
+WebSocket. Se conservan la cuenta y su historial. Iniciar sesión de nuevo no
+prolonga ese plazo. Las cuentas anteriores conservan `fecha_expiracion = NULL`
+y son permanentes; desactivarlas sigue impidiendo el acceso.
+
+| Ruta | Entrada | Resultado |
 |---|---|---|
-| POST /auth/registro | Público. | Crear cuenta y ficha comercial juntas. |
-| POST /auth/token | Público, con límite de intentos. | Comprobar credenciales y emitir token. |
-| GET /auth/me | Token Bearer válido. | Consultar la cuenta autenticada. |
+| POST /auth/registro | JSON de registro | Cuenta pública, sin contraseña ni token. |
+| POST /auth/token | Formulario con username y password | JWT o desafío MFA de administrador. |
+| POST /auth/mfa/verificar | JSON con challenge_id y codigo | JWT tras un código correcto. |
+| GET /auth/me | Authorization: Bearer con JWT | Datos y caducidad de la cuenta actual. |
 
-Además de /auth/me, las operaciones de clientes y las altas, modificaciones y
-bajas del catálogo y los cambios de stock exigen un token de administrador u
-operador. Sin sesión válida devuelven 401; una cuenta de cliente recibe 403.
-Las consultas del catálogo exigen sesión y limitan a los clientes a artículos
-activos con existencias. Los pedidos y el CSV se limitan al propietario para clientes; completar y cancelar
-requiere rol admin u operador.
-Consultar [el estado de los permisos](permisos.md).
+## Preparar el entorno
 
-## Configuración local
-
-Actualizar dependencias desde la raíz:
+Desde Git Bash, en la raíz y con el entorno activado:
 
 ```bash
-.venv/Scripts/python.exe -m pip install -r requirements.txt
-.venv/Scripts/python.exe -m pip check
+python -m pip install -r requirements.txt
+python -m pip check
 ```
 
-La base debe tener usuarios, creada mediante 004_usuarios.sql. No repetir ese
-script si la tabla ya existe. En .env configurar:
-
-```dotenv
-JWT_SECRET_KEY=CAMBIAR_EN_EL_ARCHIVO_LOCAL
-JWT_ACCESS_TOKEN_MINUTES=30
-```
-
-El marcador no es una clave válida. Se exige una clave de al menos 32 caracteres,
-sin espacios exteriores ni carácter nulo. Generarla aleatoriamente y mantenerla
-solo en la configuración privada. Es distinta de las contraseñas de PostgreSQL
-y de las cuentas. La duración admite un entero entre 1 y 1440 minutos.
-
-Para generar una clave de 32 bytes aleatorios y guardarla como 64 caracteres
-hexadecimales, desde Git Bash con el entorno activado:
-
-```bash
-python - <<'PY'
-from pathlib import Path
-import secrets
-from dotenv import dotenv_values, set_key
-
-path = Path('.env')
-if not path.is_file():
-    raise SystemExit('Copia primero .env.example a .env y completa tu conexión.')
-current = dotenv_values(path).get('JWT_SECRET_KEY')
-if current and current != 'CAMBIAR_EN_EL_ARCHIVO_LOCAL':
-    print('La clave existente se conserva; no se ha reemplazado.')
-else:
-    set_key(str(path), 'JWT_SECRET_KEY', secrets.token_hex(32))
-    print('Clave guardada en .env sin mostrarla.')
-PY
-```
-
-No ejecutar este bloque en PowerShell: usa la sintaxis de Git Bash. No escribir
-una clave real en .env.example, el código, capturas o mensajes. Cambiar la clave
-invalida los tokens firmados con la anterior. Para comprobar la configuración:
+Mantener la conexión PostgreSQL y las claves exclusivamente en `.env`.
+`JWT_SECRET_KEY` debe ser aleatoria, de al menos 32 caracteres, y distinta de
+las contraseñas. `JWT_ACCESS_TOKEN_MINUTES` vale 30 por defecto (entre 1 y 1440).
+No reemplazar una clave existente sin intención: invalida sus tokens anteriores.
 
 ```bash
 python -c "from app.config.settings import JWTSettings; JWTSettings(); print('Configuración JWT válida')"
 ```
 
-JWTSettings es independiente de la conexión PostgreSQL. Los comandos de datos
-pueden usarse sin configurarla; las peticiones de autenticación que necesitan
-firmar o validar tokens requieren una configuración JWT válida.
+La base debe tener las actualizaciones SQL correspondientes, incluida
+`database/008_cuentas_temporales_mfa.sql`. No repetir el esquema inicial para
+actualizar una base existente. La API no crea ni modifica tablas al arrancar.
 
-## Registrar un cliente
+## Registrar una cuenta
 
-En Swagger, abrir POST /auth/registro, pulsar Try it out y enviar un ejemplo
-ficticio con un correo libre:
+En la web, pulsar **Crear una cuenta de 3 horas**, completar los campos y elegir
+el rol. Después del registro se vuelve al acceso: todavía no hay sesión.
+En Swagger también se puede ejecutar `POST /auth/registro` con datos ficticios:
 
 ```json
 {
-  "nombre": "Cliente de prueba",
+  "nombre": "Persona de prueba",
   "email": "cuenta.nueva@example.com",
   "telefono": null,
-  "password": "Una contraseña ficticia de ejemplo"
+  "password": "Una contraseña ficticia de ejemplo",
+  "rol": "cliente"
 }
 ```
 
-La contraseña debe tener de 15 a 128 caracteres, no ser solo espacios ni contener
-el carácter nulo. Sus espacios exteriores se conservan. Nombre y correo sí se
-normalizan. El teléfono es opcional.
+Si se omite `rol`, se usa `cliente`. La contraseña admite de 15 a 128 caracteres,
+no solo espacios ni carácter nulo; sus espacios exteriores se conservan. El
+nombre y el correo se normalizan. El teléfono es opcional. Solo el rol cliente
+crea también una ficha comercial, en la misma transacción. Personal y
+administradores tienen `cliente_id = NULL`.
 
-El servidor asigna rol=cliente y crea la ficha y la cuenta en una transacción.
-El correo debe estar libre tanto en usuarios como en clientes. No acepta rol,
-activo o cliente_id y no vincula automáticamente una ficha comercial anterior.
-Si falla el registro, no queda una ficha huérfana. Dos registros simultáneos del
-mismo correo solo pueden crear una cuenta y una ficha.
+No se permite elegir `fecha_expiracion`, `activo`, `cliente_id` ni permanencia.
+No se vincula una ficha comercial anterior por coincidir su correo. Un correo
+ocupado en usuarios o clientes produce 409; una entrada inválida, 422. El alta
+correcta devuelve 201, con `fecha_expiracion`, sin hash, contraseña ni JWT.
 
-Devuelve 201 con id, nombre, email, rol, activo, fecha_creacion y cliente_id.
-No devuelve contraseña, hash ni token. Una entrada inválida produce 422; un
-correo ocupado produce 409 con No se puede completar el registro con esos datos,
-sin indicar en cuál de las tablas está ocupado. El registro guarda datos reales
-en la base configurada: para practicar usar una identidad ficticia.
+## Iniciar sesión en la web
 
-## Iniciar sesión
+1. Abrir `http://127.0.0.1:8011/app/`.
+2. Escribir el correo registrado y la contraseña.
+3. Un cliente u operador obtiene la sesión directamente si su cuenta sigue disponible.
+4. Un administrador, con `MFA_REQUIRED=true`, ve el formulario de código.
+5. Consultar el buzón registrado en esa cuenta e introducir los seis dígitos.
+6. Un código correcto abre la sesión. En **Mi cuenta** aparece si es permanente
+   o hasta qué instante está disponible.
 
-POST /auth/token recibe un formulario application/x-www-form-urlencoded, no JSON.
-En Swagger, pulsar Try it out y completar:
+La sesión se conserva solo en memoria, sin localStorage ni sessionStorage.
+Recargar la página requiere identificarse otra vez. La caducidad del JWT nunca
+supera la caducidad de la cuenta. Una cuenta cliente necesita también su ficha activa.
 
-- username: correo de la cuenta, aunque el campo se llame username.
-- password: contraseña exacta, incluidos sus espacios.
-- grant_type: password si se rellena; puede omitirse con esta implementación.
-- scope, client_id y client_secret: dejar vacíos; no se usan para conceder roles.
+## Flujo de API para administradores
 
-Puede acceder una cuenta activa de cualquiera de los tres roles. Si es una
-cuenta cliente, su ficha comercial también debe estar activa. El correo se
-normaliza; la contraseña se comprueba con Argon2id y nunca se recorta.
-
-La respuesta 200 tiene esta forma ilustrativa:
+`POST /auth/token` recibe `application/x-www-form-urlencoded`, no JSON.
+`username` es el correo; los campos OAuth de cliente y scope no conceden permisos.
+Con contraseña válida y MFA activo, responde sin JWT:
 
 ```json
-{
-  "access_token": "TOKEN_GENERADO_POR_EL_SERVIDOR",
-  "token_type": "bearer",
-  "expires_in": 1800
-}
+{"mfa_required": true, "challenge_id": "IDENTIFICADOR_DEVUELTO_POR_LA_API", "expires_in": 300}
 ```
 
-El token real es una credencial temporal: no compartirlo ni añadirlo al repositorio.
-La respuesta usa Cache-Control: no-store y Pragma: no-cache. El login no crea
-cuentas ni modifica contraseñas, roles o datos comerciales.
+Enviar ese identificador real y el código recibido a `POST /auth/mfa/verificar`:
 
-Correo inexistente, contraseña incorrecta, cuenta inactiva o ficha inactiva
-devuelven el mismo 401: Credenciales no válidas, con WWW-Authenticate: Bearer.
-Se comprueba también un hash ficticio cuando la cuenta no existe para reducir
-diferencias de trabajo en la comprobación. Campos de formulario ausentes o
-inválidos producen 422; nunca se incluyen los valores enviados en esos errores.
+```json
+{"challenge_id": "IDENTIFICADOR_DEVUELTO_POR_LA_API", "codigo": "123456"}
+```
 
-## Autorizar Swagger y consultar mi cuenta
+Los marcadores ilustran el flujo; el identificador válido tiene 32 caracteres
+hexadecimales y el código debe ser el recibido, no el del ejemplo. La verificación
+correcta devuelve `access_token`, `token_type = bearer` y `expires_in`.
+Usar `Authorization: Bearer <access_token>` en las peticiones posteriores.
 
-1. Abrir http://127.0.0.1:8011/docs y recargar si ya estaba abierto.
-2. Pulsar Authorize en la parte superior y localizar AccesoJWT.
-3. Introducir el correo en username y la contraseña de la cuenta en password.
-   Dejar los campos de cliente OAuth vacíos.
-4. Pulsar Authorize y después Close. Swagger obtiene el token mediante /auth/token.
-5. Abrir GET /auth/me, pulsar Try it out y Execute.
-6. Comprobar 200 y los datos de la cuenta esperada, sin contraseña ni hash.
+El botón OAuth **Authorize** de Swagger hace un único intercambio de contraseña
+y no completa este segundo paso. Para administradores usar la interfaz web o
+un cliente HTTP que permita enviar el JWT obtenido tras verificar el código.
+Para clientes y operadores, **Authorize** continúa funcionando con correo y contraseña.
 
-No hace falta copiar manualmente el token si se usa Authorize: Swagger envía
-`Authorization: Bearer <token>`. Se puede utilizar el administrador creado mediante
-el comando local o una cuenta de cliente registrada. No enviar credenciales reales
-por chat ni mostrarlas en una captura.
+## Configurar Gmail para el código
 
-/auth/me utiliza exclusivamente el ID del token, no un ID elegido mediante
-parámetros. Consulta el estado y rol vigentes en PostgreSQL. Desactivar o eliminar
-la cuenta, o desactivar la ficha comercial, impide acceder aunque el token no
-haya caducado. Una cuenta válida devuelve sus datos públicos con Cache-Control:
-no-store. No cambia cuentas, pedidos ni existencias.
+En `.env`, exclusivamente local:
 
-Si falta el token, está alterado, caducado, firmado con otra clave o algoritmo,
-o apunta a una cuenta no disponible, devuelve 401 con Credenciales no válidas.
-Para comprobar el rechazo sin token, pulsar Authorize > Logout > Close y repetir
-/auth/me. Al caducar, iniciar sesión otra vez.
+```dotenv
+MFA_REQUIRED=true
+MFA_SMTP_USER=
+MFA_SMTP_PASSWORD=
+MFA_SMTP_TIMEOUT_SECONDS=5
+```
 
-Logout en Swagger solo retira la credencial de ese navegador. No revoca un token
-copiado previamente: seguirá siendo válido hasta caducar mientras la cuenta siga
-habilitada. No hay refresh tokens, ruta de logout ni recuperación de contraseña
-en esta etapa.
+`MFA_SMTP_USER` es el Gmail remitente. `MFA_SMTP_PASSWORD` es una contraseña
+de aplicación de Google, no la contraseña habitual. La conexión utiliza
+`smtp.gmail.com:465` con TLS. El destinatario siempre es el correo de la cuenta
+administradora que está entrando. Esta configuración es independiente de Resend
+y de los avisos de pedidos.
 
-## Qué contiene el token
+1. Entrar en la cuenta Google que enviará el correo.
+2. Activar la verificación en dos pasos si falta.
+3. Crear una contraseña de aplicación para PhreneticShoes.
+4. Copiarla solo a `MFA_SMTP_PASSWORD` del `.env` local y guardar.
+5. Activar `MFA_REQUIRED=true` cuando la configuración esté preparada y reiniciar la API.
+6. Probar el acceso con una cuenta administradora existente; comprobar remitente
+   y destinatario y completar el código en la web.
 
-Se firma con HS256, fijado en el código. Solo incluye sub (ID positivo del usuario
-como texto), iat (instante de emisión) y exp (caducidad), expresados como segundos
-UTC donde corresponde. No incluye rol, correo, contraseña ni hash. Su contenido
-está codificado, no cifrado; la firma sirve para detectar cambios.
+Si la opción no aparece, comprobar las condiciones de la cuenta en la
+[ayuda oficial de Google](https://support.google.com/accounts/answer/185833?hl=es).
+No publicar secretos ni códigos, ni incluirlos en capturas o mensajes. El valor
+`MFA_REQUIRED=false` omite el segundo factor para preparar el entorno; no equivale
+a tenerlo funcionando. La plantilla lo activa por defecto.
 
-La validación exige esos campos, el algoritmo permitido y fechas correctas. El
-rol se obtiene de la base, por lo que un cambio no depende de un rol antiguo en
-el token. get_current_user entrega esa identidad a los controles de rol y propiedad.
+## Límites, errores y conservación
 
-## Límite de intentos
+El código dura cinco minutos, admite cinco intentos y solo se usa una vez.
+Se almacena su HMAC, no el texto del código. Un desafío nuevo invalida los
+anteriores; hay una espera mínima de 60 segundos entre envíos para una cuenta.
+El login y la verificación tienen además límite de cinco solicitudes por minuto
+y dirección cliente, en memoria por proceso. Varias instancias necesitan un
+limitador compartido y configuración explícita de confianza en el proxy.
 
-Se admiten cinco solicitudes a /auth/token por minuto y dirección cliente. Cuentan
-éxitos, contraseñas incorrectas y formularios incompletos que alcanzan la dependencia.
-La sexta devuelve 429 con Demasiados intentos. Inténtalo más tarde. Retry-After
-indica los segundos de espera. Los rechazos no prolongan la ventana.
+Credenciales incorrectas, cuentas caducadas o desactivadas y códigos inválidos
+no conceden sesión. Los fallos SMTP devuelven 503 sin JWT ni detalles privados.
+El correo no cambia el pedido, el stock ni la contraseña del administrador.
+Las respuestas de sesión indican `Cache-Control: no-store`.
 
-El control utiliza una ventana deslizante y un bloqueo entre hilos. Mantiene como
-máximo 4096 direcciones activas; si se llena, nuevas direcciones reciben 429 hasta
-que expire una ventana. Usa la dirección cliente recibida por la aplicación, no
-lee X-Forwarded-For directamente desde la ruta.
-
-Es un límite en memoria por proceso. Reiniciar el servidor lo reinicia; varias
-instancias no comparten contadores. Antes de usar varios procesos o desplegar
-tras un proxy habrá que compartir los contadores y configurar la confianza en
-las direcciones del proxy. Para la instancia local actual se usa un solo proceso.
+El JWT usa HS256 y contiene `sub`, `iat` y `exp`; tras MFA incluye la prueba
+`mfa_verified`. No contiene contraseñas, correo ni rol. El servidor consulta
+el rol y el estado actuales en PostgreSQL en cada autorización. El token está
+firmado, no cifrado. Cerrar sesión elimina la copia del navegador; no revoca
+otras copias válidas. No hay refresh tokens ni recuperación de contraseña.
 
 ## Pruebas y archivos
 
 ```bash
 python -m app.db.prepare_tests
-python -m pytest -q
+python -m pytest app/tests/test_mfa_expiry.py app/tests/test_auth.py -q
 ```
 
-Las pruebas JWT utilizan claves ficticias explícitas y sustituyen get_jwt_settings
-y el limitador en las pruebas HTTP. No necesitan la clave local ni crear otro
-secreto JWT en GitHub para ejecutar esta suite. Un servidor desplegado de la API
-sí necesitará su propia clave privada de entorno.
-
-Las cuentas se crean exclusivamente en phrenetic_test y se revierten o eliminan
-al finalizar cada caso. Las pruebas cubren transacciones, registros simultáneos,
-login, límites por IP, tokens inválidos, inactivos y la autorización de Swagger.
+Las pruebas usan cuentas ficticias y sustituyen SMTP; no envían correos reales.
+Se verifican roles, duración, datos preservados, códigos, reintentos, replay,
+fallos de envío, JWT y bloqueo HTTP/WebSocket tras caducar.
 
 | Archivo | Responsabilidad |
 |---|---|
-| app/schemas/auth.py | RegistroCreate y TokenRead. |
-| app/config/settings.py | Clave y duración en JWTSettings. |
-| app/utils/tokens.py | Crear y validar tokens. |
-| app/utils/rate_limit.py | Ventana de intentos por proceso. |
-| app/services/auth.py | Registro transaccional y comprobación de credenciales. |
-| app/api/auth.py | Las tres rutas de autenticación. |
-| app/api/dependencies.py | Obtener cuenta vigente, configuración y limitador. |
+| app/schemas/auth.py | Entradas de registro, login y código. |
+| app/services/auth.py | Registro transaccional, contraseña y emisión de sesión. |
+| app/services/mfa.py | Desafíos, verificación y envío SMTP. |
+| app/modelos/desafio_mfa.py | Persistencia del desafío sin código en claro. |
+| app/utils/tokens.py | Firma, caducidad y prueba de MFA del JWT. |
+| app/api/auth.py | Rutas de autenticación. |
+| app/api/dependencies.py | Estado actual de cuenta y autorización HTTP. |
+| app/services/events.py | Autenticación y caducidad del canal WebSocket. |
+| frontend/js/auth.js | Sesión y desafío en memoria. |
+| frontend/js/app.js | Formularios y mensajes de registro y acceso. |
 
-[Referencia de API](api.md) · [Usuarios](usuarios.md) · [Pruebas](pruebas.md)
-
-
-El canal opcional /ws/eventos autentica el primer mensaje y aplica permisos
-por rol y propietario. No recibe tokens por URL ni aparece en Swagger.
-Ver [la guía de WebSocket](websockets.md).
+[Usuarios](usuarios.md) · [Permisos](permisos.md) · [Pruebas](pruebas.md)

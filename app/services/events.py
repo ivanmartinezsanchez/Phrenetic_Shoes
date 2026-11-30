@@ -63,9 +63,14 @@ def authenticate_events(token, jwt_settings, session_factory) -> EventIdentity:
     with session_factory() as session:
         user = session.scalar(select(Usuario).where(Usuario.id == user_id)
             .options(joinedload(Usuario.cliente)).execution_options(populate_existing=True))
-        if user is None or not user.activo or user.rol not in {"admin", "operador", "cliente"}:
+        from app.services.mfa import account_available
+        from app.config.settings import MFASettings
+        from app.utils.tokens import has_mfa_proof
+        if not account_available(user) or user.rol not in {"admin", "operador", "cliente"}:
             raise InvalidAccessTokenError("Sesión no válida")
         if user.rol == "cliente" and (user.cliente is None or not user.cliente.activo):
+            raise InvalidAccessTokenError("Sesión no válida")
+        if user.rol=='admin' and MFASettings().MFA_REQUIRED and not has_mfa_proof(token,settings=jwt_settings):
             raise InvalidAccessTokenError("Sesión no válida")
         return EventIdentity(user.id, user.rol, user.cliente_id)
 

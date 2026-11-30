@@ -7,7 +7,9 @@ incluidas las consultas. También se exige ese permiso en POST, PUT y DELETE
 de /productos, y en POST y DELETE de /variantes, incluidas reposiciones y ajustes.
 
 El servidor obtiene la cuenta y el rol actuales de PostgreSQL a partir del token;
-no acepta el rol enviado por el cliente. Un cambio de rol o una desactivación
+no toma el rol de parámetros enviados en una operación comercial. El registro
+público sí permite elegir entre los tres roles por decisión del proyecto.
+Un cambio de rol o una desactivación
 se aplican en la siguiente petición aunque el token no haya caducado.
 
 - 401: falta una sesión válida, el token no es válido o la cuenta está inactiva.

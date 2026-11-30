@@ -16,3 +16,5 @@ class UsuarioRead(BaseModel):
     activo: bool
     fecha_creacion: datetime
     cliente_id: int | None
+
+    fecha_expiracion: datetime | None = None

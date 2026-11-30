@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 from sqlalchemy.orm import Session, joinedload
 
-from app.config.settings import JWTSettings
+from app.config.settings import JWTSettings,MFASettings
 from app.db.session import get_session_factory
 from app.modelos import Usuario
 from app.utils.logger import log_http_error
@@ -70,9 +70,13 @@ def get_current_user(
         select(Usuario).where(Usuario.id == user_id)
         .options(joinedload(Usuario.cliente)).execution_options(populate_existing=True)
     )
-    if user is None or not user.activo:
+    from app.services.mfa import account_available
+    from app.utils.tokens import has_mfa_proof
+    if not account_available(user):
         raise _authentication_error(request)
     if user.rol == "cliente" and (user.cliente is None or not user.cliente.activo):
+        raise _authentication_error(request)
+    if user.rol=='admin' and MFASettings().MFA_REQUIRED and not has_mfa_proof(token,settings=settings):
         raise _authentication_error(request)
     return user
 

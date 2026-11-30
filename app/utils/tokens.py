@@ -16,7 +16,7 @@ class InvalidAccessTokenError(ValueError):
     """Token no válido; la capa HTTP lo traducirá a 401."""
 
 
-def create_access_token(user_id: int, *, settings: JWTSettings | None = None) -> str:
+def create_access_token(user_id: int, *, settings: JWTSettings | None = None, expires_at: datetime | None = None, mfa_verified: bool = False) -> str:
     if type(user_id) is not int or not 1 <= user_id <= MAX_USER_ID:
         raise ValueError("El ID del usuario debe ser un entero positivo válido")
     configuration = settings if settings is not None else JWTSettings()
@@ -26,6 +26,10 @@ def create_access_token(user_id: int, *, settings: JWTSettings | None = None) ->
         "iat": issued_at,
         "exp": issued_at + configuration.JWT_ACCESS_TOKEN_MINUTES * 60,
     }
+    if expires_at is not None:
+        payload['exp'] = min(payload['exp'],int(expires_at.timestamp()))
+        if payload['exp'] <= issued_at:raise ValueError('Cuenta caducada')
+    if mfa_verified:payload['mfa_verified']=True
     return jwt.encode(
         payload, configuration.JWT_SECRET_KEY.get_secret_value(), algorithm=ALGORITHM
     )
@@ -56,3 +60,12 @@ def decode_access_token(token: str, *, settings: JWTSettings | None = None) -> i
     except (InvalidTokenError, ValueError, TypeError, OverflowError):
         # No devolver el token, la clave o el motivo interno al cliente.
         raise InvalidAccessTokenError("Token de acceso no válido") from None
+
+
+def has_mfa_proof(token: str, *, settings: JWTSettings) -> bool:
+    try:
+        decode_access_token(token, settings=settings)
+        payload=jwt.decode(token,settings.JWT_SECRET_KEY.get_secret_value(),algorithms=[ALGORITHM])
+        return payload.get('mfa_verified') is True
+    except (InvalidTokenError, InvalidAccessTokenError):
+        return False

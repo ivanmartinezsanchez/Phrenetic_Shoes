@@ -63,3 +63,5 @@ class Usuario(Base):
     )
 
     cliente: Mapped[Cliente | None] = relationship(back_populates="usuario")
+
+    fecha_expiracion: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

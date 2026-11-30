@@ -50,7 +50,7 @@ def test_prepare_empty_schema_and_repeat_without_losing_accounts(temporary_users
     connection = temporary_users_database
     _prepare_schema(connection)
     names = {row[0] for row in connection.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE'")}
-    assert names == set(OLD_TABLES) | {'usuarios', 'notificaciones'}
+    assert names == set(OLD_TABLES) | {'usuarios', 'notificaciones', 'desafios_mfa'}
     assert all(not rows for rows in snapshot(connection).values())
     assert connection.execute('SELECT count(*) FROM usuarios').fetchone()[0] == 0
     connection.execute("INSERT INTO usuarios(nombre,email,password_hash,rol) VALUES ('Prueba','prueba@example.com','hash_ficticio_solo_para_pruebas','admin')")

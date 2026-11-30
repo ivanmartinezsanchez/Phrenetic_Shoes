@@ -24,7 +24,7 @@
         <div class="brand-footer"><span>Un paso por delante.</span><span aria-hidden="true">36 — 40</span></div>
       </div>
       <div class="access-panel"><div class="access-card">
-        <div class="section-kicker"><span class="status-dot" aria-hidden="true"></span> TU ESPACIO PHRENETICSHOES</div>
+        <div class="section-kicker"><span class="status-dot" aria-hidden="true"></span> TU ESPACIO PHRENETIC SHOES</div>
         <h2 id="login-title" tabindex="-1">Bienvenido de nuevo.</h2>
         <p class="muted">Entra en tu cuenta y continúa donde lo dejaste.</p>
         <div id="session-notice" class="notice" role="status" hidden></div>
@@ -37,8 +37,35 @@
           </fieldset>
           <p id="login-help" class="form-help">Utiliza el correo con el que creaste tu cuenta.</p>
         </form>
+        <button id="show-registration" class="button button-secondary" type="button">Crear una cuenta de 3 horas</button>
+        <form id="registration-form" hidden aria-labelledby="registration-title">
+          <h2 id="registration-title">Crear cuenta.</h2>
+          <p class="muted">La cuenta permitirá acceder durante 3 horas desde el registro.</p>
+          <fieldset id="registration-fields"><legend class="sr-only">Datos de la nueva cuenta</legend>
+            <label for="registration-name">Nombre</label><input id="registration-name" autocomplete="name" required maxlength="120">
+            <label for="registration-email">Correo electrónico</label><input id="registration-email" type="email" autocomplete="email" required maxlength="254">
+            <label for="registration-role">Tipo de usuario</label><select id="registration-role"><option value="cliente">Cliente</option><option value="operador">Operador</option><option value="admin">Administrador</option></select>
+            <p class="form-help">Operador y administrador permiten gestionar los datos reales de la tienda. Administrador requiere un código por correo al entrar.</p>
+            <label for="registration-password">Contraseña (15–128 caracteres)</label><input id="registration-password" type="password" autocomplete="new-password" required minlength="15" maxlength="128">
+            <label for="registration-confirm">Repetir contraseña</label><input id="registration-confirm" type="password" autocomplete="new-password" required minlength="15" maxlength="128">
+            <p id="registration-error" class="form-error" role="alert" tabindex="-1" hidden></p>
+            <button class="button button-primary" type="submit">Crear mi cuenta</button>
+          </fieldset>
+          <button id="registration-back" class="button button-secondary" type="button">Volver al acceso</button>
+        </form>
+        <form id="mfa-form" hidden aria-labelledby="mfa-title">
+          <h2 id="mfa-title">Confirma tu acceso.</h2>
+          <p class="muted">Introduce el código enviado al correo de tu cuenta. Caduca en 5 minutos y solo se puede usar una vez.</p>
+          <fieldset id="mfa-fields"><legend class="sr-only">Código de administrador</legend>
+            <label for="mfa-code">Código de seis dígitos</label><input id="mfa-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+            <p id="mfa-error" class="form-error" role="alert" tabindex="-1" hidden></p>
+            <button class="button button-primary" type="submit">Verificar y entrar</button>
+          </fieldset>
+          <button id="mfa-back" class="button button-secondary" type="button">Volver al acceso</button>
+        </form>
+
         <div class="access-note"><span class="note-icon" aria-hidden="true">✓</span><p><strong>Un espacio para cada persona.</strong><br>Accede a la información y las funciones de tu cuenta.</p></div>
-        <p class="access-footer">PhreneticShoes <span aria-hidden="true">·</span> A tu ritmo.</p>
+        <p class="access-footer">Phrenetic Shoes <span aria-hidden="true">·</span> A tu ritmo.</p>
       </div></div>
     </section>
 
@@ -109,7 +136,7 @@
             <div class="pagination"><p id="orders-range" class="muted"></p><div class="pagination-controls"><label for="orders-limit" class="sr-only">Pedidos por página</label><select id="orders-limit"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select><button id="orders-prev" class="button button-secondary" type="button" aria-label="Página anterior de pedidos">‹</button><span id="orders-page" aria-live="polite"></span><button id="orders-next" class="button button-secondary" type="button" aria-label="Página siguiente de pedidos">›</button></div></div>
           </section>
 
-          <section id="account-panel" aria-labelledby="account-title" hidden><div class="page-heading"><div><p class="section-kicker">TU PERFIL</p><h1 id="account-title" tabindex="-1">Mi cuenta.</h1><p class="muted">La información de tu acceso a PhreneticShoes.</p></div></div><div class="account-card"><span class="avatar avatar-large" data-initials></span><h2 data-person-name></h2><dl class="account-details"><div><dt>Correo electrónico</dt><dd id="account-email"></dd></div><div><dt>Tipo de cuenta</dt><dd data-person-role></dd></div><div><dt>Sesión</dt><dd id="account-expiry"></dd></div></dl><p class="muted">La sesión es temporal. Al caducar, tendrás que iniciar sesión de nuevo.</p><button class="button button-secondary" data-logout type="button">Cerrar sesión</button></div></section>
+          <section id="account-panel" aria-labelledby="account-title" hidden><div class="page-heading"><div><p class="section-kicker">TU PERFIL</p><h1 id="account-title" tabindex="-1">Mi cuenta.</h1><p class="muted">La información de tu acceso a PhreneticShoes.</p></div></div><div class="account-card"><span class="avatar avatar-large" data-initials></span><h2 data-person-name></h2><dl class="account-details"><div><dt>Correo electrónico</dt><dd id="account-email"></dd></div><div><dt>Tipo de cuenta</dt><dd data-person-role></dd></div><div><dt>Cuenta</dt><dd id="account-lifetime"></dd></div><div><dt>Sesión</dt><dd id="account-expiry"></dd></div></dl><p class="muted">La sesión es temporal. Al caducar, tendrás que iniciar sesión de nuevo.</p><button class="button button-secondary" data-logout type="button">Cerrar sesión</button></div></section>
           <footer class="workspace-footer"><span>PhreneticShoes</span><span>Tu tienda. Tu ritmo.</span></footer>
         </div>
       </div>

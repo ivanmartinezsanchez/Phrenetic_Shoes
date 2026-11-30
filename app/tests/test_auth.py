@@ -37,7 +37,7 @@ def test_registration_creates_linked_customer_and_account(client, db_session, ph
     response = client.post('/auth/registro', json=registration(telefono=phone))
     assert response.status_code == 201
     data = response.json()
-    assert set(data) == {'id', 'nombre', 'email', 'rol', 'activo', 'fecha_creacion', 'cliente_id'}
+    assert set(data) == {'id', 'nombre', 'email', 'rol', 'activo', 'fecha_creacion', 'cliente_id', 'fecha_expiracion'}
     assert data['nombre'] == 'Registro de prueba' and data['email'] == EMAIL
     assert data['rol'] == 'cliente' and data['activo'] is True
     assert data['cliente_id'] is not None and data['fecha_creacion']
@@ -95,7 +95,7 @@ def test_existing_commercial_customer_is_not_linked_automatically(client, db_ses
 
 
 @pytest.mark.parametrize('changes', [
-    {'rol': 'admin'}, {'cliente_id': 1}, {'activo': True}, {'password': 'corta'},
+    {'rol': 'desconocido'}, {'cliente_id': 1}, {'activo': True}, {'password': 'corta'},
     {'password': None}, {'email': 'incorrecto'}, {'telefono': ''}, {'nombre': '   '},
 ])
 def test_invalid_registration_creates_no_records(client, db_session, changes):
@@ -135,7 +135,7 @@ def test_registration_logs_only_static_success_event(client, monkeypatch):
     logger = Mock()
     monkeypatch.setattr(auth_service, 'logger', logger)
     assert client.post('/auth/registro', json=registration()).status_code == 201
-    logger.info.assert_called_once_with('Cuenta de cliente registrada')
+    logger.info.assert_called_once_with('Cuenta registrada')
 
 
 def test_registration_documented_with_complete_example(client):

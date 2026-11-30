@@ -82,9 +82,14 @@ Completar JWT_SECRET_KEY con una clave aleatoria local y JWT_ACCESS_TOKEN_MINUTE
 ni sustituir una existente. La clave no se comparte en Git. JWTSettings es
 independiente de la conexión PostgreSQL.
 
-En Swagger, Authorize permite iniciar sesión usando el correo como username.
-GET /auth/me comprueba el token. El registro POST /auth/registro crea cuenta y
-ficha de cliente juntas; el login POST /auth/token utiliza formulario, no JSON.
+El registro público permite elegir cliente, operador o administrador y crea
+cuentas de tres horas; solo cliente crea ficha comercial. Las cuentas anteriores
+permanecen sin caducidad. GET /auth/me comprueba la sesión y el estado actual.
+Con MFA activo, un administrador completa contraseña y código enviado a su correo.
+Configurar Gmail y seguir el acceso web según [la guía](docs/autenticacion.md).
+El botón OAuth de Swagger solo completa el acceso directo de clientes y operadores;
+el administrador necesita también POST /auth/mfa/verificar desde un cliente HTTP.
+POST /auth/token utiliza formulario, no JSON.
 
 ## Interfaz web
 
