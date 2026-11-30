@@ -3,7 +3,7 @@
 from copy import deepcopy
 
 
-def test_swagger_examples_cover_the_documented_workflow(staff_client, auth_runtime):
+def test_swagger_examples_cover_the_documented_workflow(staff_client, auth_runtime, db_session, monkeypatch):
     specification = staff_client.get("/openapi.json").json()
     schemas = specification["components"]["schemas"]
     covered = set()
@@ -76,5 +76,16 @@ def test_swagger_examples_cover_the_documented_workflow(staff_client, auth_runti
     request("post", "/productos/{producto_id}/reactivar", path=product_path+"/reactivar")
     request("post", "/variantes/{variante_id}/reactivar", path=variant_path+"/reactivar")
     assert staff_client.get(f"/pedidos/{first['id']}").json()["estado"] == "completado"
+    from app.modelos import Usuario
+    from app.services import mfa
+    from app.utils.tokens import decode_access_token
+    from sqlalchemy import select
+    admin_id=decode_access_token(staff_client.headers['Authorization'].split()[1],settings=auth_runtime[0])
+    admin=db_session.get(Usuario,admin_id)
+    codes=[]
+    monkeypatch.setattr(mfa,'send_code',lambda recipient,code:codes.append(code))
+    challenge=mfa.start_challenge(db_session,admin,auth_runtime[0])
+    verified=request('post','/auth/mfa/verificar',body={'challenge_id':challenge.challenge_id,'codigo':codes[0]})
+    assert verified.json()['token_type']=='bearer'
     expected = {(method, path) for path, operations in specification["paths"].items() for method in operations if method in {"get", "post", "put", "delete", "patch"}}
     assert covered == expected

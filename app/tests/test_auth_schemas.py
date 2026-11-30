@@ -36,7 +36,7 @@ def test_registration_preserves_password_and_normalizes_identity(password):
     {"password": "a" * 15 + "\x00"},
     {"password": None},
     {"password": 123},
-    {"rol": "admin"},
+    {"rol": "desconocido"},
     {"cliente_id": 1},
     {"email": "incorrecto"},
 ])

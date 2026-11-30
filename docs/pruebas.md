@@ -363,3 +363,18 @@ inciertos anteriores conserva mensajes y pedidos y exige revisión.
 El modo --watch se comprueba con envíos y pausas simulados, incluido Ctrl+C.
 No se enviaron correos reales en este bloque. pip check y diff correctos.
 Ver [operación y límites](integracion-externa.md#calendario-y-recuperación-41).
+
+## Registro temporal y MFA: verificación local
+
+La suite completa supera 1118 pruebas con PostgreSQL y Redis reales.
+`test_mfa_expiry.py` añade 15 casos: registro por los tres roles, plazo impuesto
+por servidor, conservación de cuentas permanentes, códigos incorrectos y usados,
+caducidad, cinco intentos, espera entre envíos, errores SMTP, remitente y destinatario,
+y rechazo por HTTP y WebSocket de sesiones no disponibles. SMTP se sustituye por
+un doble: estas pruebas no acreditan la entrega real de Gmail.
+
+En navegador se comprobaron cuatro recorridos sobre una base temporal eliminada
+al terminar: acceso administrativo con código incorrecto y correcto; registro
+de administrador con su propio destinatario; bloqueo al caducar; formularios
+sin desbordamiento horizontal a 820, 390 y 320 píxeles. Sin excepciones JavaScript.
+La comprobación manual del envío real también se ha completado: Gmail aceptó la conexión SMTP con TLS y el usuario confirmó que recibió el código y pudo entrar con su administrador existente. La cuenta conserva su permanencia. Esta evidencia manual complementa los tests con SMTP simulado; no verifica la entrega de todos los proveedores o buzones posibles.

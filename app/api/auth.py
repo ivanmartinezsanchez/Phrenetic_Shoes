@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user, get_db, get_jwt_settings, get_login_limiter
 from app.config.settings import JWTSettings
 from app.modelos import Usuario
-from app.schemas.auth import RegistroCreate, TokenRead
+from app.schemas.auth import RegistroCreate, TokenRead, MFAChallengeRead, MFAVerify
 from app.schemas.usuario import UsuarioRead
 from app.services.auth import InvalidCredentialsError, login_user, register_customer
 from app.utils.logger import log_http_error
@@ -20,10 +20,10 @@ router = APIRouter(prefix="/auth", tags=["Autenticación"])
     "/registro",
     response_model=UsuarioRead,
     status_code=status.HTTP_201_CREATED,
-    summary="Registrar una cuenta de cliente",
+    summary="Registrar una cuenta temporal de tres horas",
     description=(
-        "Crea ficha comercial y cuenta activa de rol cliente en una sola transacción. "
-        "No permite elegir rol ni vincular una ficha existente por ID. "
+        "Permite elegir cliente, operador o administrador; todos los registros públicos caducan a las tres horas. "
+        "Solo el rol cliente crea una ficha comercial. No permite vincular fichas existentes por ID. "
         "No devuelve contraseña, hash ni token; no inicia sesión automáticamente."
     ),
     responses={
@@ -54,12 +54,13 @@ def check_login_rate_limit(
 
 @router.post(
     "/token",
-    response_model=TokenRead,
+    response_model=TokenRead | MFAChallengeRead,
     dependencies=[Depends(check_login_rate_limit)],
     summary="Iniciar sesión y obtener un token",
     description=(
         "Enviar formulario: username contiene el correo y password la contraseña exacta. "
-        "No es un cuerpo JSON. Devuelve un token temporal sin datos personales ni rol. "
+        "No es un cuerpo JSON. Administradores reciben un desafío de código por correo antes del token. "
+        "Las demás cuentas reciben un token temporal limitado por su caducidad. "
         "Límite de cinco solicitudes por minuto e IP, incluidos los éxitos. "
         "El límite es local a un proceso y se reinicia con el servidor."
     ),
@@ -74,7 +75,7 @@ def issue_token(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     session: Annotated[Session, Depends(get_db)],
     settings: Annotated[JWTSettings, Depends(get_jwt_settings)],
-) -> TokenRead:
+) -> TokenRead | MFAChallengeRead:
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     try:
@@ -104,3 +105,16 @@ def read_my_account(
 ) -> Usuario:
     response.headers["Cache-Control"] = "no-store"
     return user
+
+
+@router.post('/mfa/verificar',response_model=TokenRead,dependencies=[Depends(check_login_rate_limit)])
+def verify_admin_code(data:MFAVerify,response:Response,session:Annotated[Session,Depends(get_db)],settings:Annotated[JWTSettings,Depends(get_jwt_settings)]):
+    from app.services.mfa import verify_challenge
+    from app.services.auth import token_for_user
+    response.headers['Cache-Control']='no-store'
+    response.headers['Pragma']='no-cache'
+    user=verify_challenge(session,data.challenge_id,data.codigo.get_secret_value(),settings)
+    try:
+        return token_for_user(user,settings,mfa_verified=True)
+    except InvalidCredentialsError:
+        raise HTTPException(401,"Cuenta no disponible") from None

@@ -13,11 +13,12 @@ las fichas comerciales y sus pedidos. Un cliente puede existir sin cuenta.
 
 La estructura y el comando local preparan las cuentas. El registro de clientes,
 el login JWT y la consulta /auth/me ya están implementados: consultar
-[autenticación](autenticacion.md). Solo /auth/me exige token actualmente. La
+[autenticación](autenticacion.md). Las rutas comerciales también exigen autenticación. La
 autorización por rol y propiedad se aplica en las operaciones comerciales; ver
 [permisos](permisos.md).
 
-El registro crea la cuenta y la ficha juntas en una transacción. Vincular una
+El registro público permite elegir cualquiera de los tres roles y crea cuentas
+de tres horas; solo el rol cliente crea la cuenta y la ficha juntas en una transacción. Vincular una
 ficha anterior requerirá otro flujo autorizado que compruebe su propiedad. Enviar un cliente_id no prueba que esa ficha pertenezca a quien se registra.
 No se crean cuentas automáticamente para los clientes ya guardados.
 
@@ -32,6 +33,7 @@ No se crean cuentas automáticamente para los clientes ya guardados.
 | rol | admin, operador o cliente; obligatorio y sin valor por defecto. |
 | activo | true por defecto; desactivar conserva el registro. |
 | fecha_creacion | Fecha con zona horaria asignada por PostgreSQL. |
+| fecha_expiracion | NULL para cuentas permanentes; el registro público fija tres horas desde el alta. |
 | cliente_id | Referencia única a clientes.id según el rol. No permite borrar la ficha vinculada. |
 
 El correo es único por separado en usuarios y clientes. Una cuenta y su ficha

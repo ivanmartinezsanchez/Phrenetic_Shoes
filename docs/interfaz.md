@@ -550,3 +550,17 @@ escrituras se hicieron en bases PostgreSQL UUID exclusivas, eliminadas después;
 no se utilizaron los datos comerciales de phrenetic_dev. Redis real de navegador
 usó el puerto de pruebas 6380 y un canal único. El bus controlado se utilizó solo
 para provocar fallos y duplicados sin interrumpir Redis de desarrollo.
+
+## Registro temporal y doble factor de administrador
+
+El acceso incluye **Crear una cuenta de 3 horas**, con nombre, correo, teléfono
+opcional, rol y contraseña repetida. Se permite elegir cliente, operador o admin.
+El plazo empieza al registrarse; al vencer se bloquea el acceso sin borrar datos.
+Las cuentas existentes siguen permanentes. Mi cuenta muestra esa diferencia.
+
+Con MFA activo, después de la contraseña de administrador aparece un formulario
+de seis dígitos. El destinatario es el correo registrado en esa cuenta. Solo
+después de verificarlo se guarda la sesión en memoria. Volver al acceso descarta
+el desafío del navegador. No se guardan claves, códigos o JWT en Web Storage.
+Los formularios se adaptan a móvil y tablet y mantienen el estilo PhreneticShoes.
+Configuración y recorrido: [autenticación](autenticacion.md).

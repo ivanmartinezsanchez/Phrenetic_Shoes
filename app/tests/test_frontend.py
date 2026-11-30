@@ -17,7 +17,7 @@ def test_frontend_entry_serves_login_without_changing_openapi(client):
     specification = client.get("/openapi.json").json()
     operations = sum(method in {"get", "post", "put", "delete", "patch"}
                      for item in specification["paths"].values() for method in item)
-    assert operations == 29
+    assert operations == 30
 
 
 @pytest.mark.parametrize("path,mime", [

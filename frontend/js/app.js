@@ -5,7 +5,7 @@ import { createStockView } from "./stock.js";
 import { createCatalogView } from "./catalog.js";
 import { createClientsView } from "./clients.js";
 import { formatEuro } from "./format.js";
-import { currentSession, onSessionChange, signIn, signOut, validateSession } from "./auth.js";
+import { currentSession, onSessionChange, signIn, signOut, validateSession, verifyMfa, cancelChallenge } from "./auth.js";
 
 const $ = (id) => document.getElementById(id);
 const roleNames = { admin: "Administración", operador: "Operaciones", cliente: "Cliente" };
@@ -56,6 +56,7 @@ function displayUser(session) {
   document.querySelectorAll(".staff-only").forEach((item) => { item.hidden = !staff(user); });
   setText("greeting-name", words[0] || "de nuevo");
   setText("account-email", user.email);
+  setText("account-lifetime", user.fecha_expiracion ? "Disponible hasta " + new Date(user.fecha_expiracion).toLocaleString("es-ES") : "Permanente");
   setText("account-expiry", `Hasta las ${new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit" }).format(new Date(session.expiresAt))}`);
   setText("home-subtitle", staff(user) ? "Todo preparado para seguir el ritmo de tu tienda." : "Tu catálogo y tus pedidos, en un mismo lugar.");
   setText("orders-label", staff(user) ? "Pedidos" : "Mis pedidos");
@@ -135,6 +136,7 @@ onSessionChange((session, reason) => {
   orders.reset();
   live.start(session);
   if (!session) {
+    accessMode("login");
     dashboardGeneration += 1; dashboardRequest?.abort();
     closeMenu();
     $("workspace-view").hidden = true; $("access-view").hidden = false;
@@ -168,7 +170,7 @@ $("login-form").addEventListener("submit", async (event) => {
   $("login-fields").disabled = true;
   $("login-form").setAttribute("aria-busy", "true");
   setText("login-button-label", "Entrando…");
-  try { await signIn(email, password); }
+  try { const result = await signIn(email, password); if (result?.mfaRequired) accessMode("mfa"); }
   catch (error) {
     if (error.name !== "AbortError") { setText("login-error", error.message || "No se ha podido iniciar sesión."); $("login-error").hidden = false; $("login-error").focus(); }
   } finally {
@@ -205,3 +207,43 @@ window.addEventListener("focus", checkSession);
 document.addEventListener("visibilitychange", checkSession);
 setInterval(checkSession, 60000);
 document.title = "Acceso · PhreneticShoes";
+
+function accessMode(mode) {
+  $("login-form").hidden = mode !== "login";
+  $("show-registration").hidden = mode !== "login";
+  $("registration-form").hidden = mode !== "register";
+  $("mfa-form").hidden = mode !== "mfa";
+  $("login-title").hidden = mode !== "login";
+  if (mode === "register") $("registration-name").focus();
+  if (mode === "mfa") { $("mfa-code").value = ""; $("mfa-error").hidden = true; $("mfa-code").focus(); }
+}
+$("show-registration").addEventListener("click", () => { cancelChallenge(); accessMode("register"); });
+for (const id of ["registration-back", "mfa-back"]) $(id).addEventListener("click", () => {
+  cancelChallenge(); $("registration-form").reset(); $("mfa-form").reset(); accessMode("login"); $("email").focus();
+});
+$("registration-form").addEventListener("submit", async event => {
+  event.preventDefault(); if ($("registration-fields").disabled) return;
+  $("registration-error").hidden = true;
+  const password = $("registration-password").value;
+  if (password !== $("registration-confirm").value) {
+    setText("registration-error", "Las contraseñas no coinciden."); $("registration-error").hidden = false; return;
+  }
+  const email = $("registration-email").value.trim();
+  $("registration-fields").disabled = true; $("registration-back").disabled = true;
+  try {
+    await request("/auth/registro", { method: "POST", json: { nombre: $("registration-name").value.trim(), email,
+      rol: $("registration-role").value, password } });
+    $("registration-form").reset(); accessMode("login"); $("email").value = email;
+    setText("session-notice", "Cuenta creada. Dispones de 3 horas desde el registro. Ya puedes iniciar sesión."); $("session-notice").hidden = false;
+    $("password").focus();
+  } catch (error) { setText("registration-error", error.message || "No se ha podido crear la cuenta."); $("registration-error").hidden = false; $("registration-error").focus(); }
+  finally { $("registration-fields").disabled = false; $("registration-back").disabled = false; $("registration-password").value = $("registration-confirm").value = ""; }
+});
+$("mfa-form").addEventListener("submit", async event => {
+  event.preventDefault(); if ($("mfa-fields").disabled) return;
+  const code = $("mfa-code").value; $("mfa-code").value = "";
+  $("mfa-fields").disabled = true; $("mfa-back").disabled = true; $("mfa-error").hidden = true;
+  try { await verifyMfa(code); }
+  catch (error) { if (error.name !== "AbortError") { setText("mfa-error", error.message || "No se ha podido verificar el código."); $("mfa-error").hidden = false; $("mfa-error").focus(); } }
+  finally { $("mfa-fields").disabled = false; $("mfa-back").disabled = false; }
+});

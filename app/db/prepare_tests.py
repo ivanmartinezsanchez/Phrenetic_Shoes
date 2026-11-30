@@ -92,9 +92,15 @@ def _prepare_schema(connection: psycopg.Connection) -> None:
         "usuarios_email_key", "usuarios_password_hash_check", "usuarios_rol_check",
         "usuarios_cliente_id_key", "usuarios_cliente_id_fkey", "usuarios_rol_cliente_check",
     }
-    if columns != expected_columns or not required_constraints.issubset(constraints):
+    base_columns = {key:value for key,value in columns.items() if key != "fecha_expiracion"}
+    if base_columns != expected_columns or not required_constraints.issubset(constraints):
         raise RuntimeError("La tabla usuarios existente no corresponde al esquema esperado.")
 
+
+    if "fecha_expiracion" not in columns:
+        connection.execute((folder / "008_cuentas_temporales_mfa.sql").read_text(encoding="utf-8"),prepare=False)
+    elif columns["fecha_expiracion"] != ("timestamp with time zone", "YES", None):
+        raise RuntimeError("Caducidad de cuentas incompatible")
 
     if "notificaciones" not in tables:
         connection.execute((folder / "006_notificaciones.sql").read_text(encoding="utf-8"), prepare=False)
