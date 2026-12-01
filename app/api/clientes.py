@@ -3,11 +3,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db, require_staff
+from app.api.dependencies import get_db, require_staff, require_admin
 from app.modelos import Cliente
 from app.schemas.cliente import ClienteCreate, ClientePage, ClienteRead
 from app.services.clientes import (
     create_client,
+    permanently_delete_client,
     deactivate_client,
     reactivate_client,
     get_client,
@@ -124,3 +125,25 @@ def enable_client(
     session: Annotated[Session, Depends(get_db)],
 ) -> Cliente:
     return reactivate_client(session, cliente_id)
+
+
+@router.delete(
+    "/{cliente_id}/definitivo",
+    summary="Borrar definitivamente un cliente y todos sus pedidos",
+    description=("Solo administradores y confirmacion=true. Elimina pedidos, detalles y avisos. "
+                 "Devuelve stock de pedidos pendientes, sin devolver completados ni cancelados. "
+                 "Bloquea si hay cuenta vinculada o un aviso en envío. No se puede deshacer."),
+    responses={403: {"description": "Solo administradores"},
+               404: {"description": "Cliente inexistente"},
+               409: {"description": "Cuenta vinculada, envío en curso o devolución excesiva"}},
+)
+def delete_client_permanently(
+    cliente_id: Annotated[int, Path(gt=0, le=9223372036854775807)],
+    session: Annotated[Session, Depends(get_db)],
+    admin: Annotated[object, Depends(require_admin)],
+    confirmacion: Annotated[bool, Query()] = False,
+) -> dict[str, int]:
+    if not confirmacion:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=422, detail="Confirma el borrado definitivo")
+    return permanently_delete_client(session, cliente_id)

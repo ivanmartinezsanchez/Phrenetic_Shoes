@@ -90,3 +90,14 @@ def require_staff(
         log_http_error(request, 403, "Permiso insuficiente")
         raise HTTPException(status_code=403, detail="No tienes permiso para esta operación")
     return user
+
+
+def require_admin(
+    request: Request,
+    user: Annotated[Usuario, Depends(get_current_user)],
+) -> Usuario:
+    """El borrado definitivo exige un administrador autenticado."""
+    if user.rol != "admin":
+        log_http_error(request, 403, "Permiso insuficiente")
+        raise HTTPException(status_code=403, detail="Solo administradores")
+    return user
