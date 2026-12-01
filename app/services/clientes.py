@@ -3,7 +3,7 @@ import logging
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.modelos import Cliente, Pedido, DetallePedido, Variante, Usuario, Notificacion
+from app.modelos import Cliente, Pedido, DetallePedido, Variante, Usuario, Notificacion, DesafioMFA
 from app.schemas.cliente import ClienteCreate, ClientePage
 from app.utils.exceptions import ResourceNotFoundError, ResourceConflictError
 
@@ -80,8 +80,11 @@ def permanently_delete_client(session: Session, client_id: int) -> dict:
                             .with_for_update().execution_options(populate_existing=True))
     if client is None:
         raise ResourceNotFoundError("El cliente no existe")
-    if session.scalar(select(Usuario.id).where(Usuario.cliente_id == client_id)) is not None:
-        raise ResourceConflictError("El cliente tiene una cuenta vinculada. Utiliza Desactivar")
+    account = session.scalar(select(Usuario).where(Usuario.cliente_id == client_id)
+                             .with_for_update().execution_options(populate_existing=True))
+    if account is not None and account.rol != "cliente":
+        raise ResourceConflictError("No se puede borrar una cuenta de personal desde Clientes")
+    account_ids = [account.id] if account is not None else []
     orders = list(session.scalars(select(Pedido).where(Pedido.cliente_id == client_id)
                   .order_by(Pedido.id).with_for_update().execution_options(populate_existing=True)))
     ids = [order.id for order in orders]
@@ -104,6 +107,8 @@ def permanently_delete_client(session: Session, client_id: int) -> dict:
         (Notificacion, Notificacion.pedido_id.in_(ids)),
         (DetallePedido, DetallePedido.pedido_id.in_(ids)),
         (Pedido, Pedido.id.in_(ids)),
+        (DesafioMFA, DesafioMFA.usuario_id.in_(account_ids)),
+        (Usuario, Usuario.id.in_(account_ids) & (Usuario.rol == "cliente")),
         (Cliente, Cliente.id == client_id),
     ):
         session.execute(delete(model).where(condition).execution_options(synchronize_session=False))
