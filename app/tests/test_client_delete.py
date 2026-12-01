@@ -67,7 +67,7 @@ def test_non_admin_cannot_delete(client, db_session, auth_runtime, deletion_data
     assert db_session.get(Variante, vid).stock == 10
 
 
-def test_delete_requires_authentication(client, deletion_data):
+def test_delete_requires_authentication(client, auth_runtime, deletion_data):
     assert client.delete(f"/clientes/{deletion_data[0]}/definitivo?confirmacion=true").status_code == 401
 
 
