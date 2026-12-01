@@ -10,7 +10,9 @@ Consultar [evidencias y pendientes de #45](despliegue-evidencias.md).
 El resto del plan conserva el contexto de la preparación de #44: las frases
 que indican recursos o autorizaciones pendientes describen aquella fase. El
 estado actual y sus límites se detallan en la evidencia enlazada; #45 sigue
-abierta hasta verificar reinicio, restauración y los demás criterios pendientes.
+abierta por los criterios restantes. Reinicio con persistencia y restauración
+aislada en Neon 18.7 ya están verificados; la restauración local en 18.6 no pasó
+por compatibilidad. Ver los detalles y límites en la evidencia enlazada.
 
 ## Arquitectura elegida y estado
 

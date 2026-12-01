@@ -88,11 +88,77 @@ Estos valores corresponden a esta carga cloud aprobada. El script local 002
 mantiene sus propios datos de ejemplo; no se ejecutó para esta carga ni se
 reiniciará stock automáticamente al arrancar o desplegar la API.
 
+## Reinicio y persistencia comprobados
+
+El 1 de diciembre de 2026 el historial de Render confirmó dos solicitudes de
+reinicio del servicio web. La segunda se produjo al repetir la acción antes de
+consultar el historial. No se reiniciaron Neon ni Upstash ni se desplegó otro commit.
+
+Se compararon recuentos y huellas agregadas de las ocho tablas antes y después:
+no hubo diferencias. Se conservaron tres modelos activos, 45 variantes, 450
+unidades, IvanMS activo y permanente y el pedido de prueba con sus detalles.
+Tras el reinicio, `/health`, `/app/`, `/docs` y `/openapi.json` devolvieron 200.
+Los informes de comparación no exportan contenido de filas ni credenciales.
+
+## Respaldo y restauración comprobados
+
+Se generó un respaldo privado en formato custom mediante pg_dump 18.6, usando
+conexión directa con certificado validado y un snapshot coherente. Se conserva
+fuera de Git, en la carpeta privada cloud; no se adjunta a esta documentación
+porque contiene datos de cuentas y hashes de contraseñas.
+
+El primer intento de restaurar en una base local nueva PostgreSQL 18.6 falló
+por el parámetro interno `pg_attver`, procedente del origen Neon 18.7. La
+transacción de restauración se revirtió: esa compatibilidad local no queda validada.
+
+La restauración completa con pg_restore se realizó después en una base aislada
+del mismo proyecto Neon Free, con PostgreSQL 18.7, sin cambiar el destino de la
+aplicación ni restaurar sobre `phrenetic_cloud`.
+
+Se verificaron los datos de las ocho tablas, los valores de secuencias, las
+funciones y los triggers. Siete restricciones de listas se reescribieron con
+conversiones equivalentes entre arrays varchar y text: se normalizaron solo
+esas formas explícitas para comparar sus definiciones. Las demás definiciones
+coincidieron. Operaciones temporales comprobaron unicidad de SKU, stock no
+negativo, claves foráneas, tallas, colores, roles y estados; se revirtieron al terminar.
+
+La restauración se hizo con `--no-owner --no-acl`: los roles PostgreSQL y sus
+permisos no forman parte de esta prueba de recuperación y se deben preparar por
+separado. Se conservan el respaldo, la base restaurada de comprobación y la base
+local vacía del intento inicial. Ninguna está conectada a la aplicación publicada.
+
+## Recorrido visual manual con administrador
+
+Después del inicio de sesión y MFA realizados por el propietario, se comprobó
+la interfaz publicada con IvanMS. El catálogo mostró tres modelos y sus
+variantes; combinar WaveSound, talla 38 y rojo devolvió WAVE-38-ROJ con diez unidades.
+
+Se creó la ficha ficticia `PRUEBA VISUAL 45be2f` (ID 5), se editó su teléfono
+ficticio y se verificaron los diálogos de baja y reactivación. Esta ficha no
+crea una cuenta de acceso y quedó desactivada al terminar.
+
+Desde el formulario web se creó el pedido de prueba #2 para esa ficha:
+dos WAVE-38-ROJ a 59,90 EUR y una MON-40-VER a 79,90 EUR. El borrador y el
+detalle mostraron subtotales de 119,80 y 79,90 EUR, total 199,70 EUR. Se canceló
+mediante su confirmación visual; se conservó el historial y ambas variantes
+volvieron a diez unidades. La actividad de la tienda mostró los eventos del
+pedido y el estado de conexión en tiempo real.
+
+Se revisó el catálogo a 1366 px, 768 px y 375 px sin desbordamiento horizontal
+de la página. En tablet se comprobó apertura del menú superpuesto, cierre con
+Escape y devolución del foco al botón. En móvil se navegó a Existencias y se
+consultó el SKU; se restauró el tamaño original del navegador al terminar.
+Esto no equivale a una auditoría completa de accesibilidad ni a probar todos
+los formularios en todos los tamaños y perfiles.
+
+Observación menor: Inicio conserva el texto de que las secciones de gestión se
+incorporarán próximamente, aunque ya están disponibles. Su corrección de contenido
+queda pendiente; esta rama solo actualiza documentación.
+
 ## Pendientes antes de cerrar #45
 
-- Reiniciar el servicio y comprobar persistencia de usuarios, catálogo y pedidos.
-- Crear un respaldo privado y probar su restauración en un destino separado.
-- Verificar el recorrido visual completo en navegador; corresponde también a #46.
+- Completar la automatización y perfiles adicionales del recorrido e2e de #46;
+  el recorrido manual anterior cubre únicamente una sesión administradora.
 - Preparar y probar el trabajador de avisos de pedidos con Resend si forma parte
   de la aceptación de integración externa. `NOTIFICATIONS_ENABLED=false` sigue
   en Render y la programación de Actions no se ha activado.

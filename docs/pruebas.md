@@ -425,3 +425,9 @@ El 1 de diciembre de 2026 se verificaron HTTPS, Neon, Upstash, login MFA, CRUD,
 stock, pedidos, CSV y dos conexiones WSS. El recorrido automatizado fue de API
 y eventos; no una prueba visual de navegador ni una nueva ejecución de toda
 la suite. Consultar [evidencias, datos de prueba y pendientes](despliegue-evidencias.md).
+
+También se verificaron reinicios de Render sin diferencias en los datos de las
+ocho tablas y un respaldo custom restaurado en una base aislada de Neon 18.7.
+Se comprobaron secuencias, funciones, triggers y restricciones equivalentes.
+La restauración local en PostgreSQL 18.6 falló por compatibilidad y no se da por
+validada; los roles y permisos se excluyeron del respaldo de recuperación.
