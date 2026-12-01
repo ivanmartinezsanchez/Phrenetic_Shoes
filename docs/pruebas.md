@@ -418,3 +418,10 @@ La plantilla Render solo declara un servicio web Free; las variables de
 autorización quedan pendientes y el job periódico no se activa sin configuración.
 No se han creado recursos cloud. La entrega real por Gmail API y las conexiones
 con Neon y Upstash se verifican después de autorizar y configurar las cuentas.
+
+## Comprobaciones del despliegue real (#45)
+
+El 1 de diciembre de 2026 se verificaron HTTPS, Neon, Upstash, login MFA, CRUD,
+stock, pedidos, CSV y dos conexiones WSS. El recorrido automatizado fue de API
+y eventos; no una prueba visual de navegador ni una nueva ejecución de toda
+la suite. Consultar [evidencias, datos de prueba y pendientes](despliegue-evidencias.md).
