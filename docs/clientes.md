@@ -250,6 +250,7 @@ GRANT como propietario antes de desplegar esta función (no se ejecuta al arranc
 ```sql
 GRANT DELETE ON TABLE public.clientes, public.pedidos,
    public.detalles_pedido, public.notificaciones TO phrenetic_api;
+GRANT UPDATE (estado) ON public.notificaciones TO phrenetic_api;
 ```
 
 Esta preparación local no aplica el permiso ni borra datos de producción.
