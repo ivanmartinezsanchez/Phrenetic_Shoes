@@ -76,6 +76,12 @@ def test_swagger_examples_cover_the_documented_workflow(staff_client, auth_runti
     request("post", "/productos/{producto_id}/reactivar", path=product_path+"/reactivar")
     request("post", "/variantes/{variante_id}/reactivar", path=variant_path+"/reactivar")
     assert staff_client.get(f"/pedidos/{first['id']}").json()["estado"] == "completado"
+    deleted = request("delete", "/clientes/{cliente_id}/definitivo",
+                      path=customer_path + "/definitivo?confirmacion=true")
+    assert deleted.json()["pedidos_eliminados"] == 2
+    assert staff_client.get(customer_path).status_code == 404
+    assert staff_client.get(f"/pedidos/{first['id']}").status_code == 404
+    assert staff_client.get(variant_path).json()["stock"] == 4
     from app.modelos import Usuario
     from app.services import mfa
     from app.utils.tokens import decode_access_token

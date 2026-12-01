@@ -1,11 +1,11 @@
 import logging
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.modelos import Cliente
+from app.modelos import Cliente, Pedido, DetallePedido, Variante, Usuario, Notificacion
 from app.schemas.cliente import ClienteCreate, ClientePage
-from app.utils.exceptions import ResourceNotFoundError
+from app.utils.exceptions import ResourceNotFoundError, ResourceConflictError
 
 logger = logging.getLogger("phrenetic")
 
@@ -69,3 +69,46 @@ def reactivate_client(session: Session, client_id: int) -> Cliente:
         session.commit()
         logger.info("Cliente reactivado")
     return client
+
+
+def permanently_delete_client(session: Session, client_id: int) -> dict:
+    """Una transacción: devolver reservas pendientes y eliminar dependencias."""
+    from app.services.cache import invalidate_catalog
+    from app.services.events import emit_events, catalog_event, stock_event
+
+    client = session.scalar(select(Cliente).where(Cliente.id == client_id)
+                            .with_for_update().execution_options(populate_existing=True))
+    if client is None:
+        raise ResourceNotFoundError("El cliente no existe")
+    if session.scalar(select(Usuario.id).where(Usuario.cliente_id == client_id)) is not None:
+        raise ResourceConflictError("El cliente tiene una cuenta vinculada. Utiliza Desactivar")
+    orders = list(session.scalars(select(Pedido).where(Pedido.cliente_id == client_id)
+                  .order_by(Pedido.id).with_for_update().execution_options(populate_existing=True)))
+    ids = [order.id for order in orders]
+    notices = list(session.scalars(select(Notificacion).where(Notificacion.pedido_id.in_(ids))
+                   .order_by(Notificacion.id).with_for_update().execution_options(populate_existing=True)))
+    if any(notice.estado == "enviando" for notice in notices):
+        raise ResourceConflictError("Hay un aviso en envío. Espera antes de borrar")
+    pending_ids = [order.id for order in orders if order.estado == "pendiente"]
+    quantities = dict(session.execute(select(DetallePedido.variante_id, func.sum(DetallePedido.cantidad))
+                      .where(DetallePedido.pedido_id.in_(pending_ids)).group_by(DetallePedido.variante_id)).all())
+    variants = list(session.scalars(select(Variante).where(Variante.id.in_(quantities))
+                    .order_by(Variante.id).with_for_update().execution_options(populate_existing=True)))
+    for variant in variants:
+        if variant.stock + quantities[variant.id] > 2147483647:
+            raise ResourceConflictError("La devolución supera el stock máximo permitido")
+    for variant in variants:
+        variant.stock += quantities[variant.id]
+    # Mantener RESTRICT en PostgreSQL: solo esta operación elimina en orden explícito.
+    for model, condition in (
+        (Notificacion, Notificacion.pedido_id.in_(ids)),
+        (DetallePedido, DetallePedido.pedido_id.in_(ids)),
+        (Pedido, Pedido.id.in_(ids)),
+        (Cliente, Cliente.id == client_id),
+    ):
+        session.execute(delete(model).where(condition).execution_options(synchronize_session=False))
+    session.commit()
+    invalidate_catalog()
+    emit_events([*[stock_event(variant) for variant in variants], catalog_event()])
+    logger.info("Cliente y pedidos eliminados definitivamente")
+    return {"id": client_id, "pedidos_eliminados": len(ids)}

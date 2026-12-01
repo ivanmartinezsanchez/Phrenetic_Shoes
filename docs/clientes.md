@@ -216,3 +216,50 @@ Devuelve 200 con activo=true; repetirlo mantiene el mismo cliente. Un ID inexist
 produce 404 y un ID inválido, 422. No requiere cuerpo JSON ni cambios de esquema.
 La operación conserva nombre, correo, teléfono, pedidos y stock. Una cuenta
 vinculada recupera acceso si sigue habilitada; no modifica usuarios.activo.
+
+
+## Borrado definitivo (administrador)
+
+En Clientes se conserva Desactivar/Reactivar. Solo el administrador ve Borrar
+definitivamente. El diálogo identifica la ficha y avisa de que se eliminarán
+todos sus pedidos, detalles y avisos de PostgreSQL, sin posibilidad de deshacer.
+Un correo ya enviado no se puede retirar del buzón.
+
+La API es `DELETE /clientes/{id}/definitivo?confirmacion=true`. Exige JWT válido
+de administrador (con MFA cuando esté habilitado), incluso si se llama sin interfaz.
+Devuelve el ID y el número de pedidos eliminados. Sin confirmación responde 422;
+sin permiso 403; cliente inexistente 404. Una repetición tras el éxito responde
+404 y no vuelve a devolver stock.
+
+Los pedidos pendientes devuelven sus unidades; completados y cancelados no.
+El borrado y la devolución se confirman juntos. Si una devolución supera el
+máximo de stock, hay una cuenta vinculada o un aviso en envío, responde 409 sin
+cambios. Las cuentas vinculadas se conservan; usar Desactivar en ese caso.
+Los avisos que aún no se enviaban se eliminan con el pedido.
+Actualizar otros listados abiertos de clientes/pedidos tras el borrado.
+
+### Permisos del rol PostgreSQL de la API
+
+El rol cloud limitado necesita DELETE exclusivamente sobre clientes, pedidos,
+detalles_pedido y notificaciones. También necesita UPDATE únicamente de la columna estado de notificaciones
+para poder bloquear sus filas durante la comprobación de envíos; el servicio
+no modifica ese estado al borrar. El trabajador de correo conserva sus permisos.
+No se conceden permisos sobre usuarios ni cambios de estructura. Preparar este
+GRANT como propietario antes de desplegar esta función (no se ejecuta al arrancar):
+
+```sql
+GRANT DELETE ON TABLE public.clientes, public.pedidos,
+   public.detalles_pedido, public.notificaciones TO phrenetic_api;
+GRANT UPDATE (estado) ON public.notificaciones TO phrenetic_api;
+```
+
+Esta preparación local no aplica el permiso ni borra datos de producción.
+
+Validación local: 298 pruebas de clientes, borrado, autenticación, pedidos y contrato del frontend
+pasaron en phrenetic_test, con rollback exterior y correos desactivados.
+Prueba visual local completada en navegador real contra phrenetic_test:
+administrador con botón, operador sin botón, cancelar conserva la ficha,
+confirmar elimina la ficha ficticia y su pedido. Diálogo legible en pantalla
+estrecha. Al cerrar la instancia se revirtió la transacción exterior y se
+comprobó que no quedaran las cuentas temporales. La devolución de stock se
+verificó en las pruebas automatizadas; no se modificó la tienda publicada.

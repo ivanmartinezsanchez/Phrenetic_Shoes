@@ -8,6 +8,7 @@ const text = (id, value) => { $(id).textContent = value; };
 
 export function createClientsView({ onChanged }) {
   let visible = false, offset = 0, total = 0, loading = false, version = 0, listAvailable = false;
+  let deleting = false;
   let listRequest, dialogRequest, selected = null, saving = false, editorLoading = false, uncertain = false;
   const editor = $("client-editor"), confirmation = $("client-deactivate");
   const limit = () => Number($("clients-limit").value);
@@ -56,6 +57,7 @@ export function createClientsView({ onChanged }) {
       const actions = document.createElement("td"), group = document.createElement("div"); group.className = "row-actions";
       addAction(group, "Editar", client, client => openEditor(client));
       addAction(group, client.activo ? "Desactivar" : "Reactivar", client, openConfirmation, client.activo);
+      if (currentSession()?.user.rol === "admin") addAction(group, "Borrar definitivamente", client, client => openConfirmation(client, true), true);
       actions.append(group); row.append(actions); $("clients-body").append(row);
     }
   }
@@ -149,37 +151,40 @@ export function createClientsView({ onChanged }) {
   function confirmationControls() {
     for (const id of ["client-deactivate-confirm", "client-deactivate-cancel", "client-deactivate-close"]) $(id).disabled = saving;
     if (uncertain) $("client-deactivate-confirm").disabled = true;
-    const activating = selected && !selected.activo;
-    text("client-deactivate-confirm", saving ? "Guardando estado…" : activating ? "Reactivar cliente" : "Desactivar cliente");
+    const activating = !deleting && selected && !selected.activo;
+    text("client-deactivate-confirm", saving ? "Guardando…" : deleting ? "Borrar definitivamente" : activating ? "Reactivar cliente" : "Desactivar cliente");
     $("client-deactivate-confirm").classList.toggle("button-danger", !activating);
     $("client-deactivate-confirm").classList.toggle("button-primary", Boolean(activating));
   }
-  function openConfirmation(client) {
+  function openConfirmation(client, permanent = false) {
     if (!allowed(currentSession()) || saving) return;
-    selected = client; uncertain = false;
-    text("client-deactivate-title", client.activo ? "¿Desactivar esta ficha?" : "¿Reactivar esta ficha?");
-    text("client-state-description", client.activo ? "No podrá utilizarse en nuevos pedidos. Sus pedidos anteriores se conservarán. Si tiene una cuenta vinculada, también perderá el acceso." : "Volverá a estar disponible para nuevos pedidos. Conserva sus datos e historial. Si tiene una cuenta vinculada y habilitada, podrá volver a acceder.");
-    text("client-deactivate-cancel", client.activo ? "Mantener activo" : "Mantener inactivo");
+    selected = client; uncertain = false; deleting = permanent;
+    if (deleting && currentSession()?.user.rol !== "admin") return;
+    text("client-deactivate-title", deleting ? "¿Borrar definitivamente esta ficha y sus pedidos?" : client.activo ? "¿Desactivar esta ficha?" : "¿Reactivar esta ficha?");
+    text("client-state-description", deleting ? "Se borrarán el cliente, TODOS sus pedidos, detalles y avisos guardados. No se puede deshacer. Solo se devolverá stock de pedidos pendientes. Si tiene una cuenta vinculada o un aviso en envío, el borrado se bloqueará. Puedes cancelar y utilizar Desactivar para conservar el historial." : client.activo ? "No podrá utilizarse en nuevos pedidos. Sus pedidos anteriores se conservarán. Si tiene una cuenta vinculada, también perderá el acceso." : "Volverá a estar disponible para nuevos pedidos. Conserva sus datos e historial. Si tiene una cuenta vinculada y habilitada, podrá volver a acceder.");
+    text("client-deactivate-cancel", deleting ? "Cancelar, conservar todo" : client.activo ? "Mantener activo" : "Mantener inactivo");
     text("client-deactivate-name", `${client.nombre} · Ficha #${client.id}`);
     $("client-deactivate-error").hidden = true; text("client-deactivate-status", "");
+    $("client-deactivate-close").setAttribute("aria-label", "Cerrar confirmación de cliente");
     confirmationControls(); confirmation.showModal(); $("client-deactivate-cancel").focus();
   }
   async function deactivate() {
     const session = currentSession(), client = selected;
     if (!allowed(session) || saving || uncertain || !client) return;
-    const activating = !client.activo;
+    const activating = !deleting && !client.activo;
+    if (deleting && session.user.rol !== "admin") return;
     saving = true; confirmationControls(); text("client-deactivate-status", "Guardando estado de la ficha…");
     const controller = new AbortController(); dialogRequest = controller;
     try {
-      await request(activating ? `/clientes/${client.id}/reactivar` : `/clientes/${client.id}`, { method: activating ? "POST" : "DELETE", token: session.token, signal: controller.signal });
+      await request(deleting ? `/clientes/${client.id}/definitivo?confirmacion=true` : activating ? `/clientes/${client.id}/reactivar` : `/clientes/${client.id}`, { method: activating ? "POST" : "DELETE", token: session.token, signal: controller.signal });
       if (!allowed(session) || controller.signal.aborted) return;
-      saving = false; confirmation.close(); text("clients-notice", `Ficha #${client.id} ${activating ? "reactivada" : "desactivada"}. Se conservan sus pedidos anteriores.`);
+      saving = false; confirmation.close(); text("clients-notice", deleting ? `Ficha #${client.id} y sus pedidos eliminados definitivamente.` : `Ficha #${client.id} ${activating ? "reactivada" : "desactivada"}. Se conservan sus pedidos anteriores.`);
       $("clients-notice").hidden = false; await load(); if (allowed(session)) $("clients-notice").focus(); onChanged();
     } catch (error) {
       if (error.name === "AbortError" || !allowed(session)) return;
       if (handleAuthorization(error)) return;
       uncertain = Boolean(error.uncertain);
-      text("client-deactivate-error", uncertain ? "No podemos confirmar el resultado. Cierra y actualiza el listado antes de repetir." : error.message || "No se ha podido cambiar el estado de la ficha.");
+      text("client-deactivate-error", uncertain ? "No podemos confirmar el resultado. Cierra y actualiza el listado antes de repetir." : deleting && error.status === 409 ? "Borrado bloqueado: puede tener una cuenta vinculada, un aviso en envío o una devolución de stock que supera el máximo. Conserva la ficha o utiliza Desactivar." : error.message || "No se ha podido cambiar el estado de la ficha.");
       $("client-deactivate-error").hidden = false; $("client-deactivate-error").focus();
     } finally {
       if (currentSession() === session) { saving = false; confirmationControls(); text("client-deactivate-status", ""); }
