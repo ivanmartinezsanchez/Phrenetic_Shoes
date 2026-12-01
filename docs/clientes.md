@@ -222,7 +222,7 @@ vinculada recupera acceso si sigue habilitada; no modifica usuarios.activo.
 
 En Clientes se conserva Desactivar/Reactivar. Solo el administrador ve Borrar
 definitivamente. El diálogo identifica la ficha y avisa de que se eliminarán
-todos sus pedidos, detalles y avisos de PostgreSQL, sin posibilidad de deshacer.
+su cuenta de acceso de rol cliente, todos sus pedidos, detalles y avisos de PostgreSQL, sin posibilidad de deshacer.
 Un correo ya enviado no se puede retirar del buzón.
 
 La API es `DELETE /clientes/{id}/definitivo?confirmacion=true`. Exige JWT válido
@@ -233,33 +233,48 @@ sin permiso 403; cliente inexistente 404. Una repetición tras el éxito respond
 
 Los pedidos pendientes devuelven sus unidades; completados y cancelados no.
 El borrado y la devolución se confirman juntos. Si una devolución supera el
-máximo de stock, hay una cuenta vinculada o un aviso en envío, responde 409 sin
-cambios. Las cuentas vinculadas se conservan; usar Desactivar en ese caso.
+máximo de stock o hay un aviso en envío, responde 409 sin
+cambios. La cuenta cliente vinculada y sus desafíos MFA se borran en la misma transacción;
+sus tokens dejan de funcionar al no existir ya la cuenta. Las cuentas de
+administrador y operador, incluido IvanMS, se conservan. Desactivar sigue
+siendo la alternativa que conserva cuenta e historial.
 Los avisos que aún no se enviaban se eliminan con el pedido.
 Actualizar otros listados abiertos de clientes/pedidos tras el borrado.
 
 ### Permisos del rol PostgreSQL de la API
 
 El rol cloud limitado necesita DELETE exclusivamente sobre clientes, pedidos,
-detalles_pedido y notificaciones. También necesita UPDATE únicamente de la columna estado de notificaciones
+detalles_pedido, notificaciones, usuarios y desafios_mfa. También necesita UPDATE únicamente de la columna estado de notificaciones
 para poder bloquear sus filas durante la comprobación de envíos; el servicio
 no modifica ese estado al borrar. El trabajador de correo conserva sus permisos.
-No se conceden permisos sobre usuarios ni cambios de estructura. Preparar este
+El servicio solo elimina la cuenta de rol cliente vinculada a la ficha elegida.
+No concede cambios de estructura. Preparar este
 GRANT como propietario antes de desplegar esta función (no se ejecuta al arrancar):
 
 ```sql
 GRANT DELETE ON TABLE public.clientes, public.pedidos,
-   public.detalles_pedido, public.notificaciones TO phrenetic_api;
+   public.detalles_pedido, public.notificaciones,
+   public.usuarios, public.desafios_mfa TO phrenetic_api;
 GRANT UPDATE (estado) ON public.notificaciones TO phrenetic_api;
 ```
 
 Esta preparación local no aplica el permiso ni borra datos de producción.
 
-Validación local: 298 pruebas de clientes, borrado, autenticación, pedidos y contrato del frontend
+Validación de la primera versión: 298 pruebas de clientes, borrado, autenticación, pedidos y contrato del frontend
 pasaron en phrenetic_test, con rollback exterior y correos desactivados.
-Prueba visual local completada en navegador real contra phrenetic_test:
+Prueba visual de la primera versión completada en navegador real contra phrenetic_test:
 administrador con botón, operador sin botón, cancelar conserva la ficha,
 confirmar elimina la ficha ficticia y su pedido. Diálogo legible en pantalla
 estrecha. Al cerrar la instancia se revirtió la transacción exterior y se
 comprobó que no quedaran las cuentas temporales. La devolución de stock se
 verificó en las pruebas automatizadas; no se modificó la tienda publicada.
+
+
+### Ampliación: borrar también la cuenta cliente vinculada
+
+Se verificaron 280 pruebas de clientes, borrado, autenticación, pedidos y
+recorrido Swagger en phrenetic_test. Los casos nuevos comprueban eliminación
+de cuenta y desafíos, rechazo del token antiguo, conservación de otras cuentas
+y administradores, y reversión completa si la devolución de stock no es válida.
+La ampliación requiere añadir DELETE sobre usuarios y desafios_mfa al rol cloud;
+no se ha aplicado ese permiso ni se ha publicado esta ampliación todavía.

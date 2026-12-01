@@ -130,12 +130,12 @@ def enable_client(
 @router.delete(
     "/{cliente_id}/definitivo",
     summary="Borrar definitivamente un cliente y todos sus pedidos",
-    description=("Solo administradores y confirmacion=true. Elimina pedidos, detalles y avisos. "
+    description=("Solo administradores y confirmacion=true. Elimina la cuenta cliente vinculada, pedidos, detalles y avisos. "
                  "Devuelve stock de pedidos pendientes, sin devolver completados ni cancelados. "
-                 "Bloquea si hay cuenta vinculada o un aviso en envío. No se puede deshacer."),
+                 "Bloquea si hay un aviso en envío. Conserva administradores y operadores. No se puede deshacer."),
     responses={403: {"description": "Solo administradores"},
                404: {"description": "Cliente inexistente"},
-               409: {"description": "Cuenta vinculada, envío en curso o devolución excesiva"}},
+               409: {"description": "Envío en curso o devolución excesiva"}},
 )
 def delete_client_permanently(
     cliente_id: Annotated[int, Path(gt=0, le=9223372036854775807)],

@@ -71,13 +71,10 @@ def test_delete_requires_authentication(client, auth_runtime, deletion_data):
     assert client.delete(f"/clientes/{deletion_data[0]}/definitivo?confirmacion=true").status_code == 401
 
 
-@pytest.mark.parametrize("blocker", ["account", "sending", "overflow"])
+@pytest.mark.parametrize("blocker", ["sending", "overflow"])
 def test_conflicts_rollback_entire_delete(staff_client, db_session, deletion_data, blocker):
     cid, vid, orders, *_ = deletion_data
-    if blocker == "account":
-        db_session.add(Usuario(nombre="Cuenta conservada", email=f"{uuid4()}@example.com",
-                               password_hash="ficticio", rol="cliente", cliente_id=cid))
-    elif blocker == "sending":
+    if blocker == "sending":
         from datetime import datetime, timezone, timedelta
         db_session.add(Notificacion(id=uuid4().hex, pedido_id=orders[0], tipo="pedido.registrado", payload={},
                                     estado="enviando", reserva_token=uuid4().hex,
@@ -103,3 +100,35 @@ def test_delete_client_without_orders(staff_client, db_session):
 @pytest.mark.parametrize("cid,status", [(0,422), (-1,422), (9223372036854775808,422), (9223372036854775807,404)])
 def test_delete_invalid_or_missing_id(staff_client, cid, status):
     assert staff_client.delete(f"/clientes/{cid}/definitivo?confirmacion=true").status_code == status
+
+
+@pytest.mark.parametrize("blocked", [False, True])
+def test_linked_account_deleted_atomically_and_tokens_revoked(staff_client, db_session, auth_runtime, deletion_data, blocked):
+    from app.modelos import DesafioMFA
+    from datetime import datetime, timezone, timedelta
+    cid, vid, orders, other, _ = deletion_data
+    account = Usuario(nombre="Cuenta para borrar", email=f"{uuid4()}@example.com",
+                      password_hash="ficticio", rol="cliente", cliente_id=cid)
+    other_account = Usuario(nombre="Cuenta conservada", email=f"{uuid4()}@example.com",
+                            password_hash="ficticio", rol="cliente", cliente_id=other)
+    staff = list(db_session.scalars(select(Usuario.id).where(Usuario.rol.in_(["admin", "operador"]))))
+    db_session.add_all([account, other_account]); db_session.flush()
+    challenge = DesafioMFA(id=uuid4().hex, usuario_id=account.id, codigo_hash="a"*64,
+                          vence=datetime.now(timezone.utc)+timedelta(minutes=5))
+    db_session.add(challenge)
+    if blocked: db_session.get(Variante, vid).stock=2147483647
+    db_session.commit()
+    aid, oid, mid = account.id, other_account.id, challenge.id
+    token = create_access_token(aid, settings=auth_runtime[0])
+    headers = {"Authorization": "Bearer " + token}
+    assert staff_client.get("/auth/me", headers=headers).status_code == 200
+    response = staff_client.delete(f"/clientes/{cid}/definitivo?confirmacion=true")
+    assert response.status_code == (409 if blocked else 200)
+    db_session.expire_all()
+    assert (db_session.get(Usuario, aid) is not None) is blocked
+    assert (db_session.get(DesafioMFA, mid) is not None) is blocked
+    assert (db_session.get(Cliente, cid) is not None) is blocked
+    assert staff_client.get("/auth/me", headers=headers).status_code == (200 if blocked else 401)
+    assert db_session.get(Usuario, oid) is not None
+    assert all(db_session.get(Usuario, uid) is not None for uid in staff)
+    assert db_session.get(Variante, vid).stock == (2147483647 if blocked else 14)

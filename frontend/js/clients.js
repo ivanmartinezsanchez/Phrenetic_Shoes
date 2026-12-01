@@ -161,7 +161,7 @@ export function createClientsView({ onChanged }) {
     selected = client; uncertain = false; deleting = permanent;
     if (deleting && currentSession()?.user.rol !== "admin") return;
     text("client-deactivate-title", deleting ? "¿Borrar definitivamente esta ficha y sus pedidos?" : client.activo ? "¿Desactivar esta ficha?" : "¿Reactivar esta ficha?");
-    text("client-state-description", deleting ? "Se borrarán el cliente, TODOS sus pedidos, detalles y avisos guardados. No se puede deshacer. Solo se devolverá stock de pedidos pendientes. Si tiene una cuenta vinculada o un aviso en envío, el borrado se bloqueará. Puedes cancelar y utilizar Desactivar para conservar el historial." : client.activo ? "No podrá utilizarse en nuevos pedidos. Sus pedidos anteriores se conservarán. Si tiene una cuenta vinculada, también perderá el acceso." : "Volverá a estar disponible para nuevos pedidos. Conserva sus datos e historial. Si tiene una cuenta vinculada y habilitada, podrá volver a acceder.");
+    text("client-state-description", deleting ? "Se borrarán el cliente, su cuenta de acceso vinculada si existe, TODOS sus pedidos, detalles y avisos guardados. No se puede deshacer. Solo se devolverá stock de pedidos pendientes. La cuenta borrada perderá el acceso. Administradores y operadores se conservan. Si hay un aviso en envío, el borrado se bloqueará. Puedes cancelar y utilizar Desactivar para conservar el historial." : client.activo ? "No podrá utilizarse en nuevos pedidos. Sus pedidos anteriores se conservarán. Si tiene una cuenta vinculada, también perderá el acceso." : "Volverá a estar disponible para nuevos pedidos. Conserva sus datos e historial. Si tiene una cuenta vinculada y habilitada, podrá volver a acceder.");
     text("client-deactivate-cancel", deleting ? "Cancelar, conservar todo" : client.activo ? "Mantener activo" : "Mantener inactivo");
     text("client-deactivate-name", `${client.nombre} · Ficha #${client.id}`);
     $("client-deactivate-error").hidden = true; text("client-deactivate-status", "");
@@ -184,7 +184,7 @@ export function createClientsView({ onChanged }) {
       if (error.name === "AbortError" || !allowed(session)) return;
       if (handleAuthorization(error)) return;
       uncertain = Boolean(error.uncertain);
-      text("client-deactivate-error", uncertain ? "No podemos confirmar el resultado. Cierra y actualiza el listado antes de repetir." : deleting && error.status === 409 ? "Borrado bloqueado: puede tener una cuenta vinculada, un aviso en envío o una devolución de stock que supera el máximo. Conserva la ficha o utiliza Desactivar." : error.message || "No se ha podido cambiar el estado de la ficha.");
+      text("client-deactivate-error", uncertain ? "No podemos confirmar el resultado. Cierra y actualiza el listado antes de repetir." : deleting && error.status === 409 ? "Borrado bloqueado: puede haber un aviso en envío o una devolución de stock que supera el máximo. Conserva la ficha o utiliza Desactivar." : error.message || "No se ha podido cambiar el estado de la ficha.");
       $("client-deactivate-error").hidden = false; $("client-deactivate-error").focus();
     } finally {
       if (currentSession() === session) { saving = false; confirmationControls(); text("client-deactivate-status", ""); }
