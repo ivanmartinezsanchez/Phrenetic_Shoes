@@ -431,3 +431,11 @@ ocho tablas y un respaldo custom restaurado en una base aislada de Neon 18.7.
 Se comprobaron secuencias, funciones, triggers y restricciones equivalentes.
 La restauración local en PostgreSQL 18.6 falló por compatibilidad y no se da por
 validada; los roles y permisos se excluyeron del respaldo de recuperación.
+
+
+El 7 de diciembre se crearon y cancelaron pedidos ficticios para comprobar los
+avisos de correo publicados. El pedido #4 generó dos avisos; Actions procesó
+ambos y se confirmó su recepción en Gmail. El stock quedó restituido, fichas y
+operadores de prueba desactivados, y los pedidos conservados como cancelados.
+La programación sigue desactivada. No fue una ejecución de pruebas e2e de
+navegador; la automatización y perfiles adicionales corresponden a #46.

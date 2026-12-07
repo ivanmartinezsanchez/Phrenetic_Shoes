@@ -26,10 +26,10 @@ certificado y el nombre del servidor (`verify-full`).
 Se crearon dos cuentas PostgreSQL de ejecución, sin privilegios administrativos:
 
 - `phrenetic_api`: SELECT, INSERT y UPDATE de las tablas de negocio y MFA;
-  SELECT e INSERT de notificaciones y uso de secuencias. Sin DELETE ni DDL.
+ SELECT e INSERT de notificaciones y uso de secuencias. Sin DELETE ni DDL.
 - `phrenetic_mailer`: SELECT de notificaciones y UPDATE de las columnas de
-  entrega. Sin acceso a clientes, usuarios, catálogo, inserción o borrado de
-  avisos ni modificación de su contenido.
+ entrega. Sin acceso a clientes, usuarios, catálogo, inserción o borrado de
+ avisos ni modificación de su contenido.
 
 Se probaron conexiones reales con ambos roles y operaciones permitidas y
 prohibidas. El propietario creó IvanMS mediante entrada local oculta: cuenta
@@ -155,15 +155,45 @@ Observación menor: Inicio conserva el texto de que las secciones de gestión se
 incorporarán próximamente, aunque ya están disponibles. Su corrección de contenido
 queda pendiente; esta rama solo actualiza documentación.
 
+## Avisos de pedidos verificados — 7 de diciembre de 2026
+
+Render sirve el commit `e3aa6cd72f6b14d160ba265ced3e2f381f40abce`, procedente
+de la PR #95. Se configuraron NOTIFICATIONS_ENABLED=true y un destinatario
+único de pruebas: poyovk@gmail.com. La clave Resend permanece solo en los
+secretos de Actions; no se añadió al servicio web.
+
+La primera comprobación creó el pedido ficticio #3 y lo canceló, sin producir
+avisos porque la configuración no había quedado aplicada. Tras verificar los
+valores guardados y desplegarlos, el pedido ficticio #4 generó dos avisos:
+registrado y cancelado, por 49,90 EUR. El stock de la variante volvió de nueve
+a diez unidades. Las fichas y operadores de prueba quedaron desactivados;
+se conserva el historial de los pedidos cancelados.
+
+La ejecución manual [47825119967](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/actions/runs/47825119967)
+procesó exactamente dos avisos. Ambos quedaron aceptados por Resend al primer
+intento y sin error. Se confirmó además la recepción de los dos mensajes en
+la bandeja de entrada de Gmail, no solo su aceptación por el proveedor.
+
+El remitente es `PhreneticShoes <onboarding@resend.dev>` y los asuntos indican
+PRUEBA. Esto valida el destinatario de pruebas, no los envíos comerciales a
+cualquier cliente ni un dominio propio. El acceso administrativo por Gmail
+API es un flujo independiente y conserva su configuración.
+
+La programación de Actions permanece desactivada: no existe la variable
+CLOUD_NOTIFICATIONS_ENABLED. Los nuevos avisos pueden acumularse hasta ejecutar
+el trabajador manualmente. Activar la programación queda pendiente de una
+decisión del propietario; la prueba de hoy no la activa.
+
 ## Pendientes antes de cerrar #45
 
-- Completar la automatización y perfiles adicionales del recorrido e2e de #46;
-  el recorrido manual anterior cubre únicamente una sesión administradora.
-- Preparar y probar el trabajador de avisos de pedidos con Resend si forma parte
-  de la aceptación de integración externa. `NOTIFICATIONS_ENABLED=false` sigue
-  en Render y la programación de Actions no se ha activado.
-- Revisar e integrar la documentación y enlazar su PR como evidencia.
+- Revisar e integrar esta documentación en la PR #92 y enlazarla como evidencia.
+- Revisar los criterios de la tarjeta contra las comprobaciones registradas antes
+ de marcarla como terminada.
 
-El login administrativo por Gmail está verificado; no equivale a haber probado
-los avisos de pedidos con Resend en cloud. Estas comprobaciones funcionales
-tampoco sustituyen la suite completa, pruebas de carga o una auditoría de seguridad.
+## Continuación en #46
+
+Automatizar el recorrido desde navegador en un entorno destinado a pruebas,
+con perfiles adicionales, errores, paginación, CSV y dos pantallas por WebSocket.
+El recorrido manual anterior cubre una sesión administradora; las comprobaciones
+de API y correo no sustituyen esa automatización ni una prueba de carga o una
+auditoría de seguridad.
