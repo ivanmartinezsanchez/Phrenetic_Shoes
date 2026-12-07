@@ -418,3 +418,24 @@ La plantilla Render solo declara un servicio web Free; las variables de
 autorización quedan pendientes y el job periódico no se activa sin configuración.
 No se han creado recursos cloud. La entrega real por Gmail API y las conexiones
 con Neon y Upstash se verifican después de autorizar y configurar las cuentas.
+
+## Comprobaciones del despliegue real (#45)
+
+El 1 de diciembre de 2026 se verificaron HTTPS, Neon, Upstash, login MFA, CRUD,
+stock, pedidos, CSV y dos conexiones WSS. El recorrido automatizado fue de API
+y eventos; no una prueba visual de navegador ni una nueva ejecución de toda
+la suite. Consultar [evidencias, datos de prueba y pendientes](despliegue-evidencias.md).
+
+También se verificaron reinicios de Render sin diferencias en los datos de las
+ocho tablas y un respaldo custom restaurado en una base aislada de Neon 18.7.
+Se comprobaron secuencias, funciones, triggers y restricciones equivalentes.
+La restauración local en PostgreSQL 18.6 falló por compatibilidad y no se da por
+validada; los roles y permisos se excluyeron del respaldo de recuperación.
+
+
+El 7 de diciembre se crearon y cancelaron pedidos ficticios para comprobar los
+avisos de correo publicados. El pedido #4 generó dos avisos; Actions procesó
+ambos y se confirmó su recepción en Gmail. El stock quedó restituido, fichas y
+operadores de prueba desactivados, y los pedidos conservados como cancelados.
+La programación sigue desactivada. No fue una ejecución de pruebas e2e de
+navegador; la automatización y perfiles adicionales corresponden a #46.

@@ -1,4 +1,21 @@
-# Plan de despliegue gratuito por servicios (#44)
+# Despliegue gratuito por servicios (#44 y #45)
+
+## Estado comprobado — 7 de diciembre de 2026
+
+La aplicación está publicada en https://phrenetic-shoes.onrender.com/app/ con
+Render Free, Neon Free y Upstash Free. Gmail API y el acceso administrativo con
+doble factor se han comprobado. El catálogo cloud contiene 3 modelos y 45 variantes.
+El 7 de diciembre se comprobó también el envío manual de dos avisos de pedido
+por Resend y su recepción en Gmail. La programación de Actions sigue desactivada;
+los nuevos avisos esperan una ejecución manual. El destinatario es solo de pruebas.
+Consultar [evidencias y pendientes de #45](despliegue-evidencias.md).
+
+El resto del plan conserva el contexto de la preparación de #44: las frases
+que indican recursos o autorizaciones pendientes describen aquella fase. El
+estado actual y sus límites se detallan en la evidencia enlazada; #45 sigue
+abierta por los criterios restantes. Reinicio con persistencia y restauración
+aislada en Neon 18.7 ya están verificados; la restauración local en 18.6 no pasó
+por compatibilidad. Ver los detalles y límites en la evidencia enlazada.
 
 ## Arquitectura elegida y estado
 
