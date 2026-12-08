@@ -25,7 +25,9 @@ Commits en inglés. La rama main conserva entregas comprobadas. Crear una rama p
 
 ## Modelo actual
 
-Seis tablas y cinco relaciones, incluida usuarios y su enlace opcional con clientes. Los detalles guardan cantidad y precio histórico.
+Ocho tablas y siete relaciones: cinco tablas comerciales, usuarios, notificaciones
+y desafios_mfa. Usuarios mantiene el enlace opcional con clientes; notificaciones
+pertenece a pedidos y desafios_mfa a usuarios. Los detalles guardan cantidad y precio histórico.
 Los subtotales y el total se calculan al consultar.
 El catálogo de ejemplo contiene seis variantes entre 45 combinaciones posibles.
 Para ampliar a otros modelos habrá que acordar códigos de SKU y actualizar la función SQL.
@@ -35,3 +37,13 @@ ficha comercial única; el personal no la tiene. La estructura y el comando loca
 de administrador se complementan con registro, login JWT y /auth/me. La aplicación
 de permisos comerciales aplica roles y propiedad; ver [permisos](permisos.md). Ver [usuarios](usuarios.md) y
 [autenticación](autenticacion.md).
+
+
+## Entregas y documentación
+
+El despliegue y sus comprobaciones se entregaron en #45; los recorridos de
+navegador, correo simulado y MFA, en #46 mediante la PR #96. Las evidencias cloud
+y las pruebas aisladas tienen alcances distintos: consultar
+[despliegue-evidencias.md](despliegue-evidencias.md) y [pruebas.md](pruebas.md).
+El README es el índice de instalación, uso y operación. #47 consolida los manuales
+y actualiza el diagrama a las ocho entidades del esquema actual.

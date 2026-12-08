@@ -1,65 +1,64 @@
 # Despliegue gratuito por servicios (#44 y #45)
 
-## Estado comprobado — 7 de diciembre de 2026
+## Estado y alcance de esta guía
 
-La aplicación está publicada en https://phrenetic-shoes.onrender.com/app/ con
-Render Free, Neon Free y Upstash Free. Gmail API y el acceso administrativo con
-doble factor se han comprobado. El catálogo cloud contiene 3 modelos y 45 variantes.
-El 7 de diciembre se comprobó también el envío manual de dos avisos de pedido
-por Resend y su recepción en Gmail. La programación de Actions sigue desactivada;
-los nuevos avisos esperan una ejecución manual. El destinatario es solo de pruebas.
-Consultar [evidencias y pendientes de #45](despliegue-evidencias.md).
+Las comprobaciones cloud registradas hasta el **7 de diciembre de 2026** se
+completaron en #45, cerrada tras integrar la PR #92. La aplicación se publicó en
+https://phrenetic-shoes.onrender.com/app/ con Render Free, Neon Free y Upstash Free.
+Se verificaron Gmail API y MFA, catálogo con 45 variantes, pedidos, eventos,
+reinicio con persistencia, restauración aislada en Neon y entrega real de dos
+avisos de pruebas por Resend. Consultar [las evidencias y sus límites](despliegue-evidencias.md).
 
-El resto del plan conserva el contexto de la preparación de #44: las frases
-que indican recursos o autorizaciones pendientes describen aquella fase. El
-estado actual y sus límites se detallan en la evidencia enlazada; #45 sigue
-abierta por los criterios restantes. Reinicio con persistencia y restauración
-aislada en Neon 18.7 ya están verificados; la restauración local en 18.6 no pasó
-por compatibilidad. Ver los detalles y límites en la evidencia enlazada.
+El despliegue es manual: fusionar una PR en main no demuestra que esa revisión
+esté publicada. La última revisión cloud registrada es e3aa6cd (PR #95).
+Las pruebas automatizadas #46 se entregaron en la [PR #96](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/pull/96)
+y usan entornos Docker exclusivos; no sustituyen las comprobaciones cloud.
+
+La programación de avisos permanece desactivada según la comprobación registrada.
+Los avisos nuevos esperan una pasada manual; su destinatario sigue siendo solo de
+pruebas. Activar el programador es una decisión pendiente, no un requisito sin
+cumplir de la publicación inicial. La restauración local en PostgreSQL 18.6 no
+pasó por compatibilidad; sí se verificó en una base Neon 18.7 aislada.
 
 ## Arquitectura elegida y estado
 
-Revisión de fuentes oficiales: 30 de noviembre de 2026. El propietario prefiere
-servicios gratuitos separados. Ha elegido Render y adaptar el envío Gmail a HTTPS, con avisos de pedidos periódicos. Este documento prepara la ruta elegida, sin contratar ni desplegar recursos.
-#45 realizará la publicación después de comprobar y configurar las cuentas.
+| Componente | Ruta publicada y función |
+|---|---|
+| Render | Docker de API e interfaz; HTTPS y WebSocket del mismo origen. |
+| Neon | PostgreSQL phrenetic_cloud, observado en versión 18.7. |
+| Upstash | Redis por TCP TLS para caché y eventos. |
+| Gmail API | Códigos administrativos al correo de la cuenta que inicia sesión. |
+| Resend y Actions | Avisos persistidos; pasadas manuales verificadas. Programación desactivada. |
 
-Presupuesto objetivo: cero cargos, sin activar Pro, Pay as You Go o recursos de
-pago. Un crédito promocional o mensual no equivale a coste garantizado de cero.
-No se han creado cuentas, recursos ni nuevas credenciales en esta tarea.
+La comparación siguiente conserva la evaluación de preparación del 30 de
+noviembre de 2026; no acredita ofertas o cuotas vigentes. Antes de crear otra
+instalación, comprobar los planes y límites del proveedor. El objetivo acordado
+es evitar cargos; los créditos promocionales no garantizan coste cero.
 
+## Configuración operativa
 
-## Decisión aprobada
+render.yaml describe solo el servicio web; la base y Redis son externos.
+Los despliegues automáticos están desactivados en la configuración documentada.
+El código admite TLS de PostgreSQL con DB_SSLMODE/DB_SSLROOTCERT y envío Gmail
+API HTTPS. Las variables privadas se completan fuera del repositorio.
 
-Render Free ejecutará el Dockerfile para API e interfaz; Neon Free será la base
-PostgreSQL y Upstash Free aportará Redis. Gmail API HTTPS enviará los códigos
-administrativos y un job de Actions procesará avisos Resend en pasadas de hasta
-20 mensajes cada 30 minutos, con posibles retrasos del programador.
+El workflow Avisos cloud solo usa la programación cuando
+CLOUD_NOTIFICATIONS_ENABLED=true. Su ejecución manual permite consultar sin
+mandar mensajes; enviar requiere seleccionar la opción correspondiente.
+Los secretos cloud se configuraron y la pasada manual se comprobó en #45.
+No copiar secretos locales ni activar servicios al seguir una guía sin revisar
+el destino y la configuración propios.
 
-La plantilla render.yaml solo contiene el servicio web Free, sin discos, bases,
-Redis o cron de pago. Auto-deploy queda desactivado; PORT=8000 coincide con el
-Dockerfile. Sus variables privadas se completan en el proveedor. No aplicarla
-hasta preparar los secretos, la base y la autorización Gmail.
-
-El código incluye el transporte Gmail API opcional y DB_SSLMODE/DB_SSLROOTCERT.
-La configuración local sigue en SMTP y no se ha alterado .env. En cloud se usa
-verify-full con el almacén CA de Debian/Ubuntu. La conexión real a Neon y a
-Upstash todavía debe probarse después de crear los recursos Free.
-
-El workflow Avisos cloud no ejecuta la programación salvo que la variable de
-repositorio CLOUD_NOTIFICATIONS_ENABLED sea true. La ejecución manual permite
-consultar sin enviar; enviar requiere marcar expresamente su casilla. No hay
-secretos cloud configurados y no se ha activado la programación.
-
-## Comparación de plataformas
+## Comparación de plataformas — evaluación histórica del 30 de noviembre
 
 | Componente | Candidata | Encaje | Límite o cambio necesario | Decisión |
 |---|---|---|---|---|
 | API e interfaz en una imagen | Koyeb Free | Admite Docker; conserva FastAPI y el frontend servido desde /app/. | Una instancia de 512 MB y 0,1 vCPU; duerme tras una hora sin tráfico; no admite worker gratuito ni volumen. El acceso Free sin pago debe comprobarse en la cuenta: la FAQ también describe altas que seleccionan Pro y cobran. | Descartada para la ruta actual; no introducir tarjeta ni aceptar Pro. |
 | API e interfaz en una imagen | Render Free | Docker, URL y HTTPS administrados; permite alta gratuita. | Duerme tras inactividad y bloquea SMTP 25/465/587: el MFA actual por Gmail SMTP no funcionaría. | Elegida, con Gmail API HTTPS aprobado por el propietario. |
-| PostgreSQL persistente | Neon Free | Base separada de la API; 1 GB y 100 CU-h al mes por proyecto en la oferta consultada; sin tarjeta para Free. | Autosuspensión y cuota de cómputo. Se exige TLS y probar reactivación, permisos y conexiones desde el proveedor elegido. | Elegida; conexión real y compatibilidad pendientes de comprobar. |
+| PostgreSQL persistente | Neon Free | Base separada de la API; 1 GB y 100 CU-h al mes por proyecto en la oferta consultada; sin tarjeta para Free. | Autosuspensión y cuota de cómputo. Se exige TLS y probar reactivación, permisos y conexiones desde el proveedor elegido. | Elegida; conexión TLS verificada en #45, con los límites de restauración registrados. |
 | PostgreSQL | Render Postgres Free | Integración sencilla con Render. | Caduca a los 30 días; no satisface la conservación esperada de la base publicada. | Descartada para este plan. |
 | PostgreSQL | Koyeb Free Database | Misma plataforma que la API. | Solo cinco horas de cómputo al mes en el plan consultado. | Descartada como base principal del proyecto. |
-| Caché y eventos | Upstash Redis Free | Conexión Redis TCP/TLS; evita administrar otro contenedor persistente. | 500 000 comandos mensuales y almacenamiento limitado; validar expiración, invalidación y Pub/Sub con los clientes síncrono y asíncrono del proyecto. | Elegida; prueba de conexión TLS y Pub/Sub pendiente. |
+| Caché y eventos | Upstash Redis Free | Conexión Redis TCP/TLS; evita administrar otro contenedor persistente. | 500 000 comandos mensuales y almacenamiento limitado; validar expiración, invalidación y Pub/Sub con los clientes síncrono y asíncrono del proyecto. | Elegida; conexión TLS y Pub/Sub verificados en #45. |
 | Caché y eventos | Render Key Value Free | Alternativa si se elige Render; 25 MB y 50 conexiones en la oferta consultada. | Datos solo en memoria; reinicios borran caché. PostgreSQL conserva usuarios, stock, pedidos y avisos, por lo que Redis no debe ser fuente de verdad. | Alternativa a Upstash; comprobar acceso y comandos. |
 | API y servicios | Google Cloud estándar | Cloud Run admite contenedores y tiene cuotas gratuitas. | La modalidad estándar requiere cuenta de facturación y cobra excesos. Los créditos no aseguran ausencia de cargos. | No elegir como opción de cero cargos garantizados. |
 | API y servicios | Google Starter Tier | Oferta sin cuenta de facturación para usuarios elegibles, con cuotas que detienen el uso. | Elegibilidad y flujo gestionado de AI Studio; no se ha comprobado que permita reproducir este repositorio Docker y sus servicios sin cambios. | Mantener como alternativa por investigar, no prometer compatibilidad. |
@@ -74,20 +73,12 @@ la alternativa; no crear un plan de pago para luego intentar cancelarlo.
 
 ### Código administrativo inmediato
 
-Se mantiene el remitente Gmail acordado y el destinatario es el correo de la
-cuenta administradora. El código sigue siendo parte del login: no se envía por
-una tarea periódica. El plazo de cinco minutos no cambia.
-
-- Koyeb documenta bloqueo de SMTP 25 y recomienda 587 para correo cifrado. Debe
-  verificarse la salida real por 465 usada por nuestra implementación, sin asumir
-  que la conexión funcionará solo porque la autenticación local pasó.
-- Render Free bloquea también 465 y 587. Para usarlo conservando el remitente
-  Gmail hay que añadir Gmail API HTTPS con OAuth de envío. La contraseña de
-  aplicación SMTP no sirve como token OAuth; implica configuración y autorización
-  nuevas que el propietario debe realizar y aprobar, y revisar sus condiciones.
-
-No desactivar MFA ni cambiar silenciosamente el remitente para conseguir que el
-despliegue arranque. Probar envío real y login antes de publicarlo como terminado.
+La publicación usa Gmail API HTTPS con OAuth de envío, comprobado en #45. El
+remitente acordado es la cuenta Gmail configurada; el destinatario es el correo
+del administrador que inicia sesión. El desafío dura cinco minutos y se completa
+desde la interfaz o mediante POST /auth/mfa/verificar. No depende del trabajador
+ni del programador de avisos. Preparación: [Gmail API](gmail-api.md) y
+[autenticación](autenticacion.md).
 
 ### Avisos de pedidos con reintentos
 
@@ -125,13 +116,13 @@ No cargar compose.yaml entero en un PaaS que solo ejecuta un servicio web:
 el Dockerfile corresponde a API/frontend; PostgreSQL y Redis serán externos.
 La preparación del esquema y los backups serán operaciones explícitas.
 
-## Configuración que hay que preparar después de elegir proveedor
+## Configuración de una instalación cloud
 
 | Configuración | Destino | Tratamiento |
 |---|---|---|
 | DB_HOST, DB_PORT, DB_NAME, DB_USER | API y worker | Valores de la base publicada, distintos de phrenetic_dev y phrenetic_container. |
 | DB_PASSWORD | API y worker | Secreto nuevo de la base cloud; rol de aplicación limitado. |
-| TLS de PostgreSQL | Motor SQLAlchemy/Psycopg | Añadir configuración explícita y comprobar certificado; el código actual no expone esta opción. |
+| DB_SSLMODE y DB_SSLROOTCERT | Motor SQLAlchemy/Psycopg | Configuración implementada; usar verify-full y el almacén CA apropiado. |
 | JWT_SECRET_KEY | Solo API | Clave aleatoria propia del despliegue, sin copiarla a Git ni a la imagen. |
 | CACHE_REDIS_URL | API | URL Redis TLS con credencial de producción y namespace propio; verificar Pub/Sub. |
 | WS_ALLOWED_ORIGINS | API | URL HTTPS exacta asignada por el proveedor. |
@@ -140,12 +131,10 @@ La preparación del esquema y los backups serán operaciones explícitas.
 | NOTIFICATIONS_ENABLED y destinatario de pruebas | API/worker | Activar tras aceptar y probar el flujo de avisos. |
 | RESEND_API_KEY | Solo worker | Autorizar su almacenamiento en el ejecutor elegido. |
 
-Cambios que puede requerir el repositorio: configuración TLS de PostgreSQL,
-plantilla de variables cloud sin valores reales, sondas compatibles con PaaS,
-orígenes HTTPS, arranque en el puerto configurado y preparación cloud explícita.
-El transporte Gmail API y sus pruebas están preparados, al igual que el
-workflow acotado de avisos; falta autorizar y configurar los servicios reales.
-Gmail API opcional, TLS y las plantillas están implementados en esta rama; las conexiones cloud y la entrega real por Gmail API aún no se han validado.
+TLS, orígenes HTTPS, Gmail API y las plantillas están implementados. Las
+conexiones reales con Neon y Upstash, Pub/Sub y entrega Gmail API se comprobaron
+en #45. Las plantillas son ejemplos sin valores privados; la configuración de una
+nueva instalación y sus comprobaciones deben realizarse para ese destino.
 
 ## Esquema y datos publicados
 
@@ -175,13 +164,17 @@ versiones y aplicar solo las ampliaciones que falten, con respaldo previo.
   Una reversión de imagen no revierte automáticamente datos o migraciones.
 - Mantener las bases locales y el stack Docker de 8013 separados del despliegue.
 
-## Qué falta verificar antes del despliegue
+## Comprobaciones al cambiar de instalación o versión
 
-- Confirmar en cada consola el plan Free elegido y el resumen sin cargos, sin añadir métodos de pago ni seleccionar un plan superior.
-- Aceptar suspensión por inactividad y límites propios de una demo gratuita.
-- Mantener la demora de avisos de pedidos aceptada; probar una pasada manual antes de activar la variable del programador.
-- Autorizar Gmail API y validar envío real, conexión Neon y Pub/Sub de Upstash.
-- Preparar configuración concreta y pruebas de la ruta elegida; abrir PR y revisión.
+- Revisar planes, cuotas y configuración antes de crear recursos o cambiar de plan.
+- Comprobar la revisión realmente desplegada, HTTPS, login con MFA, base y Redis.
+- Aplicar solo ampliaciones pendientes, con respaldo y destino comprobados.
+- Mantener diferenciados avisos de prueba, consultas manuales y envío periódico.
+  La programación permanece pendiente de decisión; no activarla por copiar la plantilla.
+- Repetir las comprobaciones pertinentes cuando cambien código, esquema o proveedor.
+
+Las evidencias existentes no equivalen a una auditoría de seguridad, una prueba
+de carga ni una garantía de disponibilidad continua.
 
 ## Fuentes oficiales
 
@@ -200,9 +193,12 @@ versiones y aplicar solo las ampliaciones que falten, con respaldo previo.
 - [GitHub: retrasos de tareas programadas](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows).
 
 
-## Cómo seguir con Render, paso a paso (#45)
+## Reproducir la preparación de Render, paso a paso
 
-1. Revisar e integrar la PR de preparación; comprobar Tests y Contenedores.
+Estos pasos describen el orden de preparación de otra instalación. La primera
+publicación ya está completada; no repetirlos sobre la base en uso.
+
+1. Revisar la revisión que se publicará; comprobar Tests y Contenedores.
 2. Autorizar Gmail API siguiendo [la guía de Gmail](gmail-api.md). No compartir
    client_secret o refresh_token por chat. Las nuevas credenciales no se crean
    automáticamente ni se copian al proveedor sin autorización.

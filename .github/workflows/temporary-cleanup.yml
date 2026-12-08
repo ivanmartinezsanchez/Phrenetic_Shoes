@@ -1,0 +1,59 @@
+name: Limpieza de cuentas temporales
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Borrar cuentas vencidas y sus datos vinculados; desmarcado solo consulta
+        type: boolean
+        default: false
+  schedule:
+    # Puede retrasarse; la API también limpia cada minuto mientras está activa.
+    - cron: "8,23,38,53 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: temporary-account-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    if: github.event_name == 'workflow_dispatch' || vars.CLOUD_CLEANUP_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      DB_HOST: ${{ secrets.CLOUD_DB_HOST }}
+      DB_PORT: "5432"
+      DB_NAME: phrenetic_cloud
+      DB_USER: ${{ secrets.CLOUD_CLEANUP_DB_USER }}
+      DB_PASSWORD: ${{ secrets.CLOUD_CLEANUP_DB_PASSWORD }}
+      DB_SSLMODE: verify-full
+      DB_SSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
+      CACHE_ENABLED: "false"
+      WS_ENABLED: "false"
+      CLEANUP_ENABLED: "false"
+      NOTIFICATIONS_ENABLED: "false"
+      APPLY_CLEANUP: ${{ (github.event_name == 'schedule' || inputs.apply) && 'true' || 'false' }}
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12.10"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Instalar dependencias
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Consultar o limpiar cuentas vencidas
+        shell: bash
+        run: |
+          args=(--limit 100)
+          if [ "$APPLY_CLEANUP" = true ]; then
+            args+=(--apply)
+          fi
+          python -m app.cleanup_temporary "${args[@]}"

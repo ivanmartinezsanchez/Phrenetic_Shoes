@@ -1,5 +1,6 @@
 """Aplicación HTTP de PhreneticShoes."""
 
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -19,10 +20,20 @@ from app.utils.logger import configure_logging
 async def lifespan(app: FastAPI):
     logger = configure_logging()
     logger.info("Aplicación iniciada")
+    from app.config.settings import CleanupSettings
+    from app.db.session import get_session_factory
+    from app.services.temporary_accounts import cleanup_loop
+    cleanup_settings=CleanupSettings()
+    cleanup_stop=asyncio.Event()
+    cleanup_task=(asyncio.create_task(cleanup_loop(cleanup_stop,cleanup_settings,lambda: get_session_factory()()))
+                  if cleanup_settings.CLEANUP_ENABLED else None)
 
     try:
         yield
     finally:
+        cleanup_stop.set()
+        if cleanup_task is not None:
+            await cleanup_task
         close_catalog_cache()
         close_event_publisher()
         logger.info("Aplicación detenida")

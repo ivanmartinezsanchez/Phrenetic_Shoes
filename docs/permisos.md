@@ -59,6 +59,15 @@ La administración de cuentas no está implementada. El canal WebSocket aplica
 la misma propiedad para pedidos; stock interno queda reservado al personal
 y el aviso general de catálogo no contiene datos internos. Ver [WebSocket](websockets.md).
 
+## Borrado definitivo de clientes
+
+DELETE /clientes/{id}/definitivo?confirmacion=true exige administrador; operador
+y cliente no pueden usarlo. La confirmación elimina la ficha y las dependencias
+permitidas, incluida su cuenta de rol cliente vinculada. No elimina cuentas de
+personal por coincidencia de correo y protege IvanMS. El rechazo o un error de
+stock revierte la operación. Ver [Clientes](clientes.md#borrado-definitivo-administrador)
+y el [manual de uso](manual-uso.md#3-clientes-administrador-u-operador).
+
 ## Pruebas
 
 Ejecutar `python -m pytest app/tests/test_permissions.py -q` con la configuración

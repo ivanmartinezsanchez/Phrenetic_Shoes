@@ -234,7 +234,7 @@ $("registration-form").addEventListener("submit", async event => {
     await request("/auth/registro", { method: "POST", json: { nombre: $("registration-name").value.trim(), email,
       rol: $("registration-role").value, password } });
     $("registration-form").reset(); accessMode("login"); $("email").value = email;
-    setText("session-notice", "Cuenta creada. Dispones de 3 horas desde el registro. Ya puedes iniciar sesión."); $("session-notice").hidden = false;
+    setText("session-notice", "Cuenta creada. Dispones de 3 horas desde el registro; después se borrarán automáticamente la cuenta y sus datos vinculados. Ya puedes iniciar sesión."); $("session-notice").hidden = false;
     $("password").focus();
   } catch (error) { setText("registration-error", error.message || "No se ha podido crear la cuenta."); $("registration-error").hidden = false; $("registration-error").focus(); }
   finally { $("registration-fields").disabled = false; $("registration-back").disabled = false; $("registration-password").value = $("registration-confirm").value = ""; }

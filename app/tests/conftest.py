@@ -143,3 +143,9 @@ def isolated_mfa(monkeypatch):
     monkeypatch.setenv("MFA_GMAIL_REFRESH_TOKEN","")
     monkeypatch.setenv("MFA_SMTP_USER","")
     monkeypatch.setenv("MFA_SMTP_PASSWORD","")
+
+
+@pytest.fixture(autouse=True)
+def isolated_temporary_cleanup(monkeypatch):
+    # La limpieza real se ensaya explícitamente, nunca sobre la configuración local.
+    monkeypatch.setenv('CLEANUP_ENABLED','false')

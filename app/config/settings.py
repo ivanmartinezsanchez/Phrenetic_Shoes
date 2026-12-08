@@ -209,3 +209,10 @@ class MFASettings(BaseSettings):
         if len(raw) > 8192 or any(char.isspace() for char in raw) or "\x00" in raw:
             raise ValueError("Credencial OAuth inválida")
         return value
+
+
+class CleanupSettings(BaseSettings):
+    CLEANUP_ENABLED: bool = True
+    CLEANUP_INTERVAL_SECONDS: int = Field(default=60, ge=10, le=3600)
+    CLEANUP_BATCH_SIZE: int = Field(default=100, ge=1, le=1000)
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)

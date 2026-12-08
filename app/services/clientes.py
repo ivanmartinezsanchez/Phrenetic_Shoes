@@ -71,7 +71,7 @@ def reactivate_client(session: Session, client_id: int) -> Cliente:
     return client
 
 
-def permanently_delete_client(session: Session, client_id: int) -> dict:
+def permanently_delete_client(session: Session, client_id: int, *, expired_user_id: int | None = None) -> dict:
     """Una transacción: devolver reservas pendientes y eliminar dependencias."""
     from app.services.cache import invalidate_catalog
     from app.services.events import emit_events, catalog_event, stock_event
@@ -84,13 +84,22 @@ def permanently_delete_client(session: Session, client_id: int) -> dict:
                              .with_for_update().execution_options(populate_existing=True))
     if account is not None and account.rol != "cliente":
         raise ResourceConflictError("No se puede borrar una cuenta de personal desde Clientes")
+    if expired_user_id is not None:
+        current = session.scalar(select(func.clock_timestamp()))
+        if (account is None or account.id != expired_user_id
+                or account.fecha_expiracion is None or account.fecha_expiracion > current):
+            raise ResourceConflictError("La cuenta ya no es una temporal vencida")
     account_ids = [account.id] if account is not None else []
     orders = list(session.scalars(select(Pedido).where(Pedido.cliente_id == client_id)
                   .order_by(Pedido.id).with_for_update().execution_options(populate_existing=True)))
     ids = [order.id for order in orders]
     notices = list(session.scalars(select(Notificacion).where(Notificacion.pedido_id.in_(ids))
                    .order_by(Notificacion.id).with_for_update().execution_options(populate_existing=True)))
-    if any(notice.estado == "enviando" for notice in notices):
+    # Una reserva vigente se respeta. Para limpieza temporal, una reserva ya
+    # vencida no puede impedir permanentemente la eliminación tras caer un worker.
+    current = session.scalar(select(func.clock_timestamp())) if expired_user_id is not None else None
+    if any(notice.estado == "enviando" and (current is None or notice.reserva_hasta is None
+           or notice.reserva_hasta > current) for notice in notices):
         raise ResourceConflictError("Hay un aviso en envío. Espera antes de borrar")
     pending_ids = [order.id for order in orders if order.estado == "pendiente"]
     quantities = dict(session.execute(select(DetallePedido.variante_id, func.sum(DetallePedido.cantidad))
