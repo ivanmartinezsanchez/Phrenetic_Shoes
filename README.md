@@ -200,6 +200,8 @@ crear el administrador y conservar los datos entre reinicios.
 
 El workflow Contenedores construye y comprueba la imagen en cada PR hacia main, con datos ficticios y recursos aislados. Ver [la guía de CI Docker](docs/ci-contenedores.md).
 
+También incluye el check **Navegador, correo aislado y MFA**: recorre la interfaz con Chromium y comprueba pedidos, permisos, CSV, WebSocket y correo simulado. No utiliza los servicios publicados ni credenciales personales. Preparación y ejecución local: [pruebas de navegador](e2e/README.md).
+
 
 ## Preparación de despliegue Free
 

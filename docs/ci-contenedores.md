@@ -99,3 +99,35 @@ Comprobar ambos checks de nuevo si la PR recibe cambios antes de integrarla.
 Referencias: [orden de arranque y healthchecks de Compose](https://docs.docker.com/compose/how-tos/startup-order/),
 [sintaxis de workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax),
 [acción oficial de artefactos](https://github.com/actions/upload-artifact/releases/tag/v7.0.2).
+
+
+## Navegador, correo aislado y MFA (#46)
+
+Contenedores incorpora otro job con ese nombre, independiente de Docker y
+recorrido integrado. Utiliza Python 3.12.10, Playwright fijado en
+e2e/requirements.txt y Chromium. La instalación con --with-deps prepara las
+bibliotecas necesarias en Ubuntu 24.04. Cada job tiene un límite de 20 minutos.
+No se han añadido despliegues ni credenciales de servicios reales.
+
+El job ejecuta los 16 escenarios y 17 protecciones del entorno. Las pruebas de
+correo usan PostgreSQL real con un transporte simulado; no prueban proveedores
+externos. El control scripts/check_browser_results.py exige ambos informes,
+los mínimos de escenarios, todos superados y limpieza correcta. Los fallos no
+se convierten en éxito. Las instrucciones reproducibles están en e2e/README.md.
+
+Para consultar y descargar:
+
+1. Abrir la PR y su pestaña Checks, o Actions → Contenedores.
+2. Entrar en Navegador, correo aislado y MFA y revisar el paso que falle.
+3. En el resumen de la ejecución, descargar navegador-{run_id}-{run_attempt}.
+4. Consultar standard/resultado.json y mail/resultado.json, capturas y CSV ficticios.
+
+La subida se intenta también cuando falla una prueba. Se enumeran archivos
+permitidos; no se suben secretos, .env, buzones, trazas ni sesiones. Los artefactos
+se solicitan por siete días. El job no depende de CI_POSTGRES_PASSWORD ni de los
+secretos cloud; el workflow Tests conserva sus requisitos anteriores. Este cambio
+no añade reglas de protección de main ni hace obligatorio el check por sí mismo.
+
+Antes de integrar la PR, comprobar la ejecución en Ubuntu de GitHub: las pruebas
+locales en Windows no la sustituyen. Mover #46 a Done después de la integración
+y de verificar sus criterios de aceptación.

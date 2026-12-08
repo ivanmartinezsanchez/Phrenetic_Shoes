@@ -439,3 +439,184 @@ ambos y se confirmó su recepción en Gmail. El stock quedó restituido, fichas 
 operadores de prueba desactivados, y los pedidos conservados como cancelados.
 La programación sigue desactivada. No fue una ejecución de pruebas e2e de
 navegador; la automatización y perfiles adicionales corresponden a #46.
+
+
+## Preparación aislada del navegador (#46, bloque 1)
+
+Se añadió `scripts/browser_environment.py` y la guía `e2e/README.md`.
+La ejecución real comprobó HTTP, interfaz, Swagger, rechazo de acceso sin sesión,
+PostgreSQL exclusivo vacío con rol limitado y Redis. Los correos reales estaban
+desactivados. La limpieza y la ausencia posterior de sus contenedores, volumen
+e imagen se verificaron. Siete pruebas de aislamiento y limpieza pasaron.
+Este bloque no ejecuta todavía escenarios automatizados de navegador ni valida
+MFA o correo de extremo a extremo. #46 permanece In progress.
+
+
+## Primer recorrido automatizado de navegador (#46, bloque 2)
+
+Playwright Python 1.65.3 con Chromium ejecutó cuatro escenarios en la instancia
+Docker efímera: login de operador, catálogo filtrado por modelo/talla/color,
+precio y SKU, cierre de sesión en escritorio (1366), tablet (768) y móvil (375),
+y rechazo de contraseña incorrecta. Los cuatro pasaron. Los datos se preparan
+por API; los pasos descritos se comprueban mediante la interfaz real.
+
+Se inspeccionaron las capturas de escritorio y móvil; se conserva también la
+de tablet. Los artefactos quedan en .docker/e2e-results, fuera de Git y sin
+sesiones ni credenciales. PostgreSQL, Redis y la imagen temporal se retiraron;
+la ausencia de contenedores, volumen e imagen se verificó tras terminar.
+
+Siete pruebas de aislamiento/limpieza pasaron. Los cuatro escenarios de navegador
+se omiten sin --run-e2e; la suite ordinaria no activa Docker por esta incorporación.
+La instalación adicional es opcional, con versiones fijadas en e2e/requirements.txt.
+Consultar e2e/README.md para los comandos. No se modificaron Render ni datos reales.
+
+Pendientes de #46: pedidos y cancelación, roles adicionales, stock insuficiente,
+paginación/CSV, dos pantallas por WebSocket, MFA y transporte de correo de pruebas.
+Estos resultados no acreditan todavía el recorrido completo ni permiten cerrar #46.
+
+
+## Pedidos en navegador (#46, bloque 3)
+
+Seis escenarios Chromium pasaron, incluidos pedidos en escritorio y móvil.
+Se añadieron dos veces unidades de la misma variante y se comprobó su agrupación:
+dos unidades a 49,90 EUR (99,80 EUR) y tres de otra variante del mismo modelo
+(149,70 EUR), total 249,50 EUR. El borrador y detalle mostraron los importes.
+La creación y cancelación se hicieron por interfaz; lecturas de API comprobaron
+persistencia y descuento/devolución de existencias. El catálogo confirmó el stock
+restituido. Una segunda cancelación por API devolvió 409 sin duplicar la devolución.
+
+La preparación reutiliza su sesión y el navegador respeta Retry-After si alcanza
+el límite real de acceso, sin desactivarlo. La contraseña se vuelve a introducir
+porque la interfaz la borra después de cada intento. Se conservan únicamente
+capturas del catálogo y detalle ficticio, sin tokens ni contraseñas.
+La limpieza normal y los recursos de una ejecución interrumpida se verificaron;
+no se usó limpieza global de Docker. No se modificó Render ni se enviaron correos.
+
+Siguen pendientes roles adicionales, stock insuficiente en navegador,
+paginación/CSV, dos pantallas por WebSocket, MFA y receptor de correo de pruebas.
+
+
+## Stock insuficiente y roles (#46, bloque 4)
+
+Once escenarios Chromium pasaron. En escritorio y móvil se rechazó añadir una
+cantidad superior al stock conocido. Después se preparó un borrador de dos
+variantes válidas y se redujo el stock de la segunda por API para representar un
+movimiento posterior. Confirmar desde la interfaz devolvió 409: no se creó el
+pedido y no hubo descuento parcial de la primera variante. Se restauró el ajuste
+manual al terminar. Las capturas muestran solo datos ficticios y el error.
+
+Administrador y operador ven gestión interna; el cliente no ve Clientes ni
+Existencias ni los controles de edición del catálogo. La API rechazó con 403
+los intentos del cliente de crear productos, reponer stock, crear pedidos para
+otra ficha y consultar pedidos ajenos. El cliente conserva consulta de sus
+pedidos y su formulario usa su ficha automáticamente. Operador y cliente no
+pueden invocar el borrado definitivo; el administrador accede a esa operación,
+pero sin confirmación se rechaza con 422 y no se borra ningún registro.
+
+El stock permaneció intacto tras los intentos sin permiso. Se verificó la
+limpieza de contenedores, volumen e imagen. MFA sigue desactivado SOLO en este
+entorno efímero; estos casos comprueban roles, no el doble factor. Render y los
+correos reales no se han modificado. Siguen pendientes paginación/CSV, dos
+pantallas WebSocket, MFA y transporte de correo de pruebas.
+
+
+## Paginación, filtros y CSV (#46, bloque 5)
+
+Trece escenarios Chromium pasaron. En escritorio y móvil se prepararon doce
+pedidos de una ficha ficticia (once cancelados y uno pendiente) y un pedido
+cancelado de otra ficha. Se comprobó el orden de las dos páginas, ausencia de
+repetidos, navegación anterior/siguiente y cambio de diez a veinte por página.
+
+Los filtros por cliente y estado devolvieron las coincidencias esperadas y
+reiniciaron la paginación. Descargar CSV desde la segunda página de cancelados
+exportó los once pedidos filtrados, no solo el visible. Se verificaron IDs,
+cliente, estado, totales, orden, BOM UTF-8 y nombre con coma mediante lector CSV.
+El pendiente y el pedido de la otra ficha no se incluyeron.
+
+Un intervalo de fechas sin resultados mostró el estado vacío y produjo un CSV
+solo con cabeceras. Limpiar filtros restauró la consulta general. Las descargas
+y capturas quedaron en .docker/e2e-results, con datos ficticios. El pedido
+pendiente de preparación se canceló al cerrar la fixture; todos los recursos
+Docker exclusivos se retiraron. Render y correos reales no se modificaron.
+
+Siguen pendientes las dos pantallas por WebSocket, MFA y el receptor de correo
+de pruebas. La tarjeta #46 permanece In progress y los cambios siguen locales.
+
+
+## Dos pantallas por WebSocket (#46, bloque 6)
+
+Catorce escenarios Chromium pasaron juntos. La prueba nueva utiliza dos cuentas
+de operador ficticias y dos contextos independientes: emisor de escritorio y
+observador móvil. Se comprobaron conexiones autenticadas y frames recibidos con
+el mismo ID de evento de stock, sin registrar frames enviados de autenticación.
+El emisor confirmó reposiciones desde la interfaz; el catálogo observador se
+actualizó mediante el aviso recibido, dentro de un plazo inferior al sondeo.
+
+Con una confirmación de reposición abierta en el observador, otro cambio no
+sobrescribió cantidad, resumen ni stock consultado del borrador. Apareció el aviso
+de cambios pendientes. Tras descartar la confirmación, vaciar el campo y pulsar
+Actualizar datos, se recuperaron las existencias vigentes. La reposición del
+observador no se envió. Los cambios del emisor se revirtieron al terminar y la
+limpieza de contenedores, volumen e imagen se verificó.
+
+Se inspeccionaron capturas websocket-emisor.png y websocket-observador.png con
+datos ficticios y sin credenciales. La ejecución aislada y la suite conjunta
+pasaron; no se modificaron Render ni correos reales. MFA y receptor de correo
+de pruebas siguen pendientes para completar #46.
+
+## #46 · Bloque 7: correo aislado y MFA del administrador
+
+El recorrido Chromium obliga al administrador ficticio a verificar su código:
+no se concede token al introducir solo la contraseña, se rechaza un código
+incorrecto, se acepta el correcto y se impide reutilizarlo. Antes de completar
+MFA permanece oculta la gestión. El buzón temporal exige autorización.
+
+La prueba de avisos registra y cancela un pedido de 49.90 EUR mediante la API.
+Comprueba devolución del stock, destinatario ficticio e importe de ambos avisos.
+El trabajador usa la outbox real de PostgreSQL, con un adaptador de transporte
+montado solo para las pruebas. Dos pasadas no generan duplicados; la comprobación
+SQL exige dos estados aceptada con un intento y un identificador de entrega.
+
+No se cargan credenciales personales. Gmail, SMTP, OAuth y Resend externos no
+se prueban en este bloque. El buzón se guarda en memoria y desaparece al retirar
+el proyecto Docker exclusivo. La imagen publicada y la aplicación de Render no
+se modifican. La captura se toma tras finalizar MFA y cargar el resumen, sin
+códigos, tokens, contraseñas ni trazas de red. Los informes locales están en
+.docker/e2e-mail-results; las instrucciones, en e2e/README.md.
+
+Quedan pendientes la integración en Actions y la revisión de la PR para #46.
+
+Resultado local del 8 de diciembre de 2026: 29 pruebas correctas en 212,14 s
+(16 escenarios e2e y 13 protecciones del entorno). Tras añadir la comprobación
+SQL de estados e intentos y esperar al resumen antes de capturar, las dos pruebas
+de correo/MFA volvieron a pasar en 50,57 s. La ejecución sin --run-e2e pasó
+13 protecciones y omitió 16 escenarios, sin arrancar infraestructura.
+Las limpiezas de ambos entornos se confirmaron en sus informes.
+
+## #46 · Bloque 8: ejecución en GitHub Actions preparada
+
+El job Navegador, correo aislado y MFA se añade al workflow Contenedores, con
+permisos de lectura y acciones fijadas por commit. Conserva el job Docker previo
+y el workflow Tests. Se activa para PR hacia main, push a main y ejecución manual.
+Instala Python 3.12.10, las herramientas e2e y Chromium con sus dependencias Linux.
+
+La opción --e2e-output permite escribir en RUNNER_TEMP/phrenetic-browser-results,
+separando standard/ y mail/. Se ejecutan 16 escenarios y 17 protecciones. El
+comprobador de resultados falla si falta un informe, no se confirman las pruebas
+o la limpieza, faltan escenarios mínimos o hay resultados sin superar. Sus casos
+verifican éxito, informe de correo ausente, limpieza fallida y escenario omitido.
+
+Los artefactos duran siete días y enumeran informes JSON, PNG y CSV ficticios.
+No se suben secretos, .env, estados del navegador, trazas ni el buzón. La limpieza
+normal ocurre al finalizar las fixtures; una cancelación forzada puede impedirla.
+El workflow no cambia protecciones de ramas, fusiona PR ni despliega la tienda.
+
+Validación estática: actionlint 1.7.12 sin errores; dependencias compatibles con
+pip check. La primera ejecución real del job en Ubuntu de GitHub queda pendiente
+de autorizar la publicación de la rama. Instrucciones: e2e/README.md y
+ci-contenedores.md. Las comprobaciones locales se realizan en Windows.
+
+Resultado local del 8 de diciembre de 2026: 33 pruebas correctas en 218,03 s,
+usando --e2e-output. El control final confirmó 16 escenarios y limpieza correcta
+en standard y mail; Docker confirmó que no quedaban sus contenedores, volúmenes
+ni etiquetas de imagen temporales. Aún no se ha ejecutado este job en GitHub.
