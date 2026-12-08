@@ -47,3 +47,60 @@ jobs:
           path: ${{ runner.temp }}/phrenetic-container-ci-results/
           retention-days: 7
           if-no-files-found: warn
+
+  browser:
+    name: Navegador, correo aislado y MFA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.10"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            e2e/requirements.txt
+
+      - name: Instalar herramientas de navegador
+        run: |
+          python -m pip install --disable-pip-version-check -r e2e/requirements.txt
+          python -m pip check
+          python -c "from playwright.sync_api import sync_playwright"
+          python -m playwright install --with-deps chromium
+
+      - name: Comprobar Docker y Compose
+        run: |
+          docker version
+          docker compose version
+
+      - name: Ejecutar los escenarios y las protecciones del entorno
+        run: >-
+          python -m pytest e2e
+          app/tests/test_browser_environment.py
+          app/tests/test_mail_sandbox.py
+          app/tests/test_browser_ci_results.py
+          app/tests/test_container_ci.py
+          --run-e2e --e2e-output "$RUNNER_TEMP/phrenetic-browser-results" -q --tb=short
+
+      - name: Comprobar resultados y limpieza de ambos entornos
+        run: python scripts/check_browser_results.py --output "$RUNNER_TEMP/phrenetic-browser-results"
+
+      - name: Conservar informes, capturas y CSV ficticios
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: navegador-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/phrenetic-browser-results/standard/resultado.json
+            ${{ runner.temp }}/phrenetic-browser-results/standard/*.png
+            ${{ runner.temp }}/phrenetic-browser-results/standard/*.csv
+            ${{ runner.temp }}/phrenetic-browser-results/mail/resultado.json
+            ${{ runner.temp }}/phrenetic-browser-results/mail/*.png
+          retention-days: 7
+          if-no-files-found: warn

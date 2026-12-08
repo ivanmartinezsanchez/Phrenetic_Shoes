@@ -1,0 +1,3 @@
+# Solo herramientas de pruebas; no se incluyen en la imagen publicada.
+-r ../requirements.txt
+playwright==1.65.3
