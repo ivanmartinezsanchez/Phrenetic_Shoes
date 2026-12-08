@@ -1,30 +1,66 @@
-# Base de datos de la zapatería
+# Base de datos de Phrenetic Shoes
 
-## Requisitos y archivos
+## Elegir el recorrido
 
-- PostgreSQL 18 y pgAdmin o el cliente `psql`.
-- `001_esquema.sql`: cinco tablas, relaciones, restricciones, índices y SKU automático.
-- `002_datos_ejemplo.sql`: dos clientes ficticios, tres modelos y seis variantes.
-- `003_pruebas_restricciones.sql`: pruebas repetibles sobre los datos iniciales; revierte sus inserciones y actualizaciones.
-- `004_usuarios.sql`: ampliación incremental que añade cuentas y su relación con clientes, sin crear usuarios iniciales.
-- `005_cristianvarela.sql`: actualización repetible del nombre del modelo y del mapa SKU; conserva el prefijo VAR y los registros existentes.
+- **Base vacía:** seguir «Instalación completa con pgAdmin».
+- **Base con datos:** seguir «Actualizar una base existente»; no inicializarla otra vez.
+- **Docker:** usar el [servicio schema](../docs/docker.md), exclusivo de phrenetic_container.
+- **Pruebas:** usar `python -m app.db.prepare_tests`, exclusivo de phrenetic_test.
+- **Respaldo o recuperación:** seguir [Mantenimiento](../docs/mantenimiento.md).
 
-El modelo y su diccionario están en [docs/modelo-datos](../docs/modelo-datos/README.md). 001 y 002 son de inicialización y se ejecutan una sola vez en una base vacía. 004 es una ampliación incremental: se aplica una vez después de 001, también sobre una base con datos. 003 solo comprueba restricciones y revierte sus datos de prueba. No contienen `DROP` ni deben usarse para reinicializar una base con trabajo previo.
+El esquema completo tiene ocho tablas. FastAPI y SQLAlchemy utilizan las tablas
+existentes: el arranque no aplica SQL ni crea cuentas o datos de ejemplo.
+Los scripts versionados son la fuente del esquema; el
+[diagrama](../docs/modelo-datos/README.md) representa sus ocho tablas y relaciones.
 
-## Crear el entorno local con pgAdmin
+## Archivos y orden
 
-Este recorrido es para una base nueva. Si ya tienes las cinco tablas con datos,
-utiliza la sección «Actualizar una base existente» y conserva su contenido.
+| Archivo | Función | Ejecución |
+|---|---|---|
+| 001_esquema.sql | Cinco tablas comerciales, restricciones, índices y SKU | Una vez, sobre base vacía |
+| 002_datos_ejemplo.sql | Dos clientes, tres modelos y seis variantes ficticias | Opcional; una vez tras 001, antes de usar la base |
+| 003_pruebas_restricciones.sql | Pruebas que revierten sus filas | No es una migración; usar solo una base de pruebas con los ejemplos |
+| 004_usuarios.sql | Usuarios y relación única opcional con clientes | Una vez tras 001 |
+| 005_cristianvarela.sql | Nombre del modelo y función SKU, conservando VAR | Tras 004; este archivo sí es repetible |
+| 006_notificaciones.sql | Avisos persistidos por pedido | Una vez tras 005 |
+| 007_reintentos_notificaciones.sql | Calendario, reservas y mensaje inmutable | Una vez tras 006, con trabajadores detenidos |
+| 008_cuentas_temporales_mfa.sql | Caducidad de cuentas y desafíos MFA | Una vez tras 007 |
 
-1. Conectar al servidor local con el usuario de desarrollo.
-2. En Databases, seleccionar Create → Database y crear `phrenetic_dev`. Si ya existe, comprobar su contenido; no borrarla ni volver a cargar los ejemplos.
-3. Seleccionar esa base y abrir Tools → Query Tool. Verificar el nombre de la base en la conexión.
-4. Abrir `001_esquema.sql` y ejecutar el archivo completo. Debe terminar en `COMMIT` sin errores.
-5. Abrir `002_datos_ejemplo.sql` y ejecutar el archivo completo una sola vez. Su consulta final devuelve las seis variantes y los SKU.
-6. Abrir `004_usuarios.sql` y ejecutar el archivo completo una sola vez: añade usuarios vacía.
-7. Ejecutar el recuento siguiente para comprobar el resultado.
+No tratar todos los scripts como repetibles. 007 también actualiza estados
+anteriores inciertos a revisión: leer el archivo antes de aplicarlo sobre datos.
 
-Las contraseñas se introducen en el cliente de conexión: no se guardan en estos scripts ni se publican en el repositorio. Cada integrante crea su propia base; GitHub comparte el esquema, no los datos del servidor local.
+## Instalación completa con pgAdmin
+
+Requisitos locales comprobados: PostgreSQL 18.6 en ejecución y dependencias del
+[README](../README.md#instalación-local-en-windows). Esta instalación usa
+phrenetic_dev; Docker y cloud tienen bases y credenciales diferentes.
+
+1. Conectar al servidor local en pgAdmin. En Databases → Create → Database,
+   crear `phrenetic_dev`. Si ya existe, revisar sus tablas antes de continuar.
+2. Abrir Tools → Query Tool desde esa base y ejecutar:
+
+   ```sql
+   SELECT current_database(), current_user, version();
+   SELECT table_name FROM information_schema.tables
+   WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name;
+   ```
+
+   Debe aparecer phrenetic_dev y ninguna tabla de la aplicación. Si hay tablas,
+   detener este recorrido y pasar a actualización; no borrarlas.
+3. Abrir y ejecutar **todo** `001_esquema.sql`. Comprobar COMMIT sin errores.
+4. Si se quieren ejemplos, ejecutar todo `002_datos_ejemplo.sql` una sola vez.
+   Sin ejemplos, las tablas comerciales empiezan vacías. No crea cuentas.
+5. Ejecutar por separado 004, 005, 006, 007 y 008, en ese orden. Comprobar cada
+   resultado antes de abrir el siguiente. 003 no forma parte de este recorrido.
+6. Si un archivo falla, no continuar. Si Query Tool mantiene una transacción
+   abortada, ejecutar ROLLBACK; revisar el error y el esquema antes de repetir.
+   Cada archivo contiene su propia transacción: no envolver varios sin revisarlos.
+7. Verificar las ocho tablas con la consulta siguiente. Con ejemplos recién
+   cargados: clientes=2, productos=3, variantes=6; las otras cinco tablas=0.
+8. Completar `.env`, generar JWT y configurar MFA siguiendo el README. Crear el
+   primer administrador mediante [el comando interactivo](../docs/usuarios.md#crear-una-cuenta-administradora).
+9. Arrancar la API desde el README y comprobar acceso, catálogo y Swagger.
+   `/health` por sí solo no certifica que el esquema esté completo.
 
 ```sql
 SELECT 'clientes' AS tabla, COUNT(*) AS registros FROM clientes
@@ -32,37 +68,90 @@ UNION ALL SELECT 'productos', COUNT(*) FROM productos
 UNION ALL SELECT 'variantes', COUNT(*) FROM variantes
 UNION ALL SELECT 'pedidos', COUNT(*) FROM pedidos
 UNION ALL SELECT 'detalles_pedido', COUNT(*) FROM detalles_pedido
-UNION ALL SELECT 'usuarios', COUNT(*) FROM usuarios;
+UNION ALL SELECT 'usuarios', COUNT(*) FROM usuarios
+UNION ALL SELECT 'notificaciones', COUNT(*) FROM notificaciones
+UNION ALL SELECT 'desafios_mfa', COUNT(*) FROM desafios_mfa;
 ```
 
-Resultado inicial: clientes 2; productos 3; variantes 6; pedidos 0; detalles_pedido 0; usuarios 0. Los identificadores pueden tener saltos tras pruebas o errores: no se exige que sean consecutivos.
+Los identificadores pueden tener saltos después de errores o pruebas. No se
+renumeran. Los recuentos anteriores solo describen la carga inicial, no una base
+con usuarios, pedidos o notificaciones posteriores.
+
+## Alternativa con psql en PowerShell
+
+Desde la raíz del repositorio, ajustar la ruta si PostgreSQL está instalado en
+otra carpeta. Estos comandos son para **una base nueva**, no para actualizar.
+La contraseña se introduce cuando psql la solicita; no se añade a la línea.
+
+```powershell
+$psql = 'C:\Program Files\PostgreSQL\18\bin\psql.exe'
+# Crear phrenetic_dev previamente en pgAdmin y comprobar que está vacía.
+$archivos = @(
+  '001_esquema.sql',
+  # Añadir aquí '002_datos_ejemplo.sql' solo si se quieren ejemplos.
+  '004_usuarios.sql', '005_cristianvarela.sql',
+  '006_notificaciones.sql', '007_reintentos_notificaciones.sql',
+  '008_cuentas_temporales_mfa.sql'
+)
+foreach ($archivo in $archivos) {
+  & $psql -X -W -v ON_ERROR_STOP=1 -h localhost -p 5432 -U postgres -d phrenetic_dev -f "database/$archivo"
+  if ($LASTEXITCODE -ne 0) { throw "Archivo interrumpido: $archivo. Revisar antes de continuar." }
+}
+```
+
+`-X` ignora personalizaciones; `-W` pide contraseña; ON_ERROR_STOP impide continuar
+el archivo después de un error. No se usa --single-transaction: cada SQL ya tiene
+BEGIN/COMMIT. El bucle detiene la secuencia, pero no revierte archivos que ya
+terminaron correctamente. Si se interrumpe, diagnosticar antes de reanudar.
 
 ## Actualizar una base existente
 
-Si ya existen clientes, productos, variantes, pedidos y detalles_pedido, no repetir
-001 ni cargar otra vez 002. En Query Tool comprobar SELECT current_database() y
-SELECT to_regclass('public.usuarios'). Para phrenetic_dev sin usuarios, ejecutar
-solo 004_usuarios.sql completo. Debe terminar en COMMIT y conservar todos los datos.
-Si usuarios ya existe, revisar su estructura; el archivo no es repetible y no
-recrea tablas. La actualización no crea cuentas ni convierte clientes en usuarios.
+1. Identificar base, versión del código y responsable. No confundir phrenetic_dev,
+   phrenetic_test, phrenetic_container ni phrenetic_cloud.
+2. Hacer un respaldo y probar su recuperación según [Mantenimiento](../docs/mantenimiento.md).
+3. Detener la API y los trabajadores que escriben mientras se actualiza. Desactivar
+   la programación no cancela un trabajador que ya esté ejecutándose.
+4. Revisar tablas, columnas, restricciones, índices, funciones y triggers.
+   No hay una tabla de historial de migraciones: los nombres de archivos por sí
+   solos no prueban qué está aplicado. La consulta siguiente solo orienta.
 
-Después de instalar las dependencias actualizadas puede crearse un administrador
-con python -m app.commands.crear_admin desde una terminal interactiva en la raíz.
-El comando usa DB_NAME de .env. Consultar [la guía detallada](../docs/usuarios.md)
-antes de crear la cuenta. La contraseña de esa cuenta es distinta de DB_PASSWORD.
+   ```sql
+   SELECT current_database(), current_user, version();
+   SELECT table_name FROM information_schema.tables
+   WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name;
+   SELECT table_name, column_name, data_type, is_nullable
+   FROM information_schema.columns WHERE table_schema='public'
+     AND table_name IN ('usuarios','notificaciones','desafios_mfa')
+   ORDER BY table_name, ordinal_position;
+   SELECT tablename,indexname FROM pg_indexes WHERE schemaname='public'
+   ORDER BY tablename,indexname;
+   ```
 
-## Alternativa con psql
+5. Elegir solo ampliaciones faltantes, en orden, utilizando esta orientación:
 
-Desde la carpeta `database`, con `psql` disponible en PATH:
+   | Estado observado | Decisión |
+   |---|---|
+   | Faltan todas las tablas comerciales | Solo si la base está realmente vacía, recorrido de instalación |
+   | Solo existe parte de las cinco tablas comerciales | Detener; revisar una preparación parcial, no aplicar 001 a ciegas |
+   | Existen las cinco comerciales y falta usuarios | Revisar/aplicar 004 |
+   | Mapa SKU o nombre necesita la actualización | Revisar/aplicar 005, que es repetible |
+   | Falta notificaciones | Revisar/aplicar 006 |
+   | Existe notificaciones y faltan todas las columnas añadidas por 007 | Revisar/aplicar 007 con trabajadores detenidos |
+   | Falta usuarios.fecha_expiracion y falta desafios_mfa | Revisar/aplicar 008 |
+   | Solo está parte de una ampliación, o una definición no coincide | Detener y resolver la diferencia; no borrar ni marcar como aplicada |
 
-```text
-psql -X -v ON_ERROR_STOP=1 -h localhost -p 5432 -U postgres -d phrenetic_dev -f 001_esquema.sql
-psql -X -v ON_ERROR_STOP=1 -h localhost -p 5432 -U postgres -d phrenetic_dev -f 002_datos_ejemplo.sql
-psql -X -v ON_ERROR_STOP=1 -h localhost -p 5432 -U postgres -d phrenetic_dev -f 004_usuarios.sql
-psql -X -v ON_ERROR_STOP=1 -h localhost -p 5432 -U postgres -d phrenetic_dev -f 003_pruebas_restricciones.sql
-```
+6. Ejecutar cada ampliación completa; si falla, detener y revisar. No repetir 001,
+   002, 004, 006, 007 ni 008 sobre una estructura que ya los contenga.
+7. Revisar los permisos del rol de aplicación, incluido el
+   [borrado administrativo](../docs/clientes.md#permisos-del-rol-postgresql-de-la-api).
+   No usar un superusuario como cuenta habitual de la API.
+8. Actualizar dependencias y reiniciar la versión compatible de API y trabajador.
+   Comprobar login/MFA, catálogo, pedido y cancelación con datos ficticios
+   autorizados, revisando stock, datos previos y errores. Registrar qué se aplicó.
 
-`-X` ignora personalizaciones de psql; `ON_ERROR_STOP` detiene el archivo ante un error no controlado; `-d` selecciona la base y `-f` el archivo. En Windows, si psql no está en PATH, puede abrirse SQL Shell o utilizarse su ruta de instalación. La creación de la base es un paso separado.
+No hay scripts de migración inversa automáticos. Un fallo de archivo no revierte
+las ampliaciones anteriores ya confirmadas. La recuperación de datos se prepara
+antes, no improvisando DROP ni volviendo a cargar los ejemplos.
 
 ## Modelo y reglas
 
@@ -72,7 +161,8 @@ psql -X -v ON_ERROR_STOP=1 -h localhost -p 5432 -U postgres -d phrenetic_dev -f 
 - Pedidos: cliente existente, fecha automática y estado pendiente/completado/cancelado.
 - Usuarios: correo de acceso único y normalizado, hash de contraseña, rol admin/operador/cliente y estado. Solo rol cliente requiere cliente_id único; el personal no tiene ficha comercial.
 - Detalles: una línea por variante en cada pedido; cantidad positiva y precio histórico positivo. El total se calcula, no se almacena duplicado.
-- Las claves foráneas usan `ON DELETE RESTRICT`; no se eliminan ventas en cascada. La API usará desactivación o cancelación para conservar el historial.
+- Las claves foráneas usan `ON DELETE RESTRICT`; no se eliminan ventas en cascada. La API usa desactivación y cancelación para conservar historial. El borrado definitivo
+  administrativo elimina explícitamente dependencias en una transacción; no usa CASCADE.
 
 ## SKU automático y límites del catálogo inicial
 
@@ -144,7 +234,7 @@ La infraestructura exclusiva de tests se prepara con python -m app.db.prepare_te
 
 ## Modelos SQLAlchemy
 
-app/db/base.py define Base, que reúne los metadatos de las seis tablas.
+app/db/base.py define Base, que reúne los metadatos de las ocho tablas.
 Los modelos se importan desde app.modelos. Cada archivo representa una tabla:
 
 | Clase | Tabla |
@@ -154,6 +244,9 @@ Los modelos se importan desde app.modelos. Cada archivo representa una tabla:
 | Variante | variantes |
 | Pedido | pedidos |
 | DetallePedido | detalles_pedido |
+| Usuario | usuarios |
+| Notificacion | notificaciones |
+| DesafioMFA | desafios_mfa |
 
 Mapped describe el tipo de un atributo y mapped_column representa su columna.
 relationship permite recorrer las relaciones, por ejemplo variante.producto,
@@ -167,7 +260,9 @@ SQL. La función y el trigger se instalan mediante 001_esquema.sql.
 
 Las relaciones de padre a hijos usan passive_deletes="all" para que PostgreSQL
 aplique sus claves foráneas RESTRICT al intentar borrar registros referenciados.
-La API aplicará desactivación para clientes y catálogo y cancelación para pedidos.
+La API aplica desactivación para clientes y catálogo y cancelación para pedidos.
+El borrado definitivo administrativo elimina sus dependencias explícitamente,
+con las comprobaciones y la transacción descritas en la guía de clientes.
 
 Desde Git Bash, en la raíz y con el entorno activado, consultar una variante:
 

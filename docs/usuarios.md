@@ -1,5 +1,12 @@
 # Usuarios y primer administrador
 
+## Preparación completa
+
+Antes de crear una cuenta, instalar las ocho tablas siguiendo la
+[guía PostgreSQL](../database/README.md#instalación-completa-con-pgadmin).
+El acceso administrativo necesita además [MFA configurado](autenticacion.md).
+La [guía de uso](manual-uso.md) explica el recorrido desde la interfaz.
+
 ## Qué incorpora esta etapa
 
 La tabla usuarios guarda cuentas de acceso. Es distinta de clientes, que contiene
@@ -7,7 +14,7 @@ las fichas comerciales y sus pedidos. Un cliente puede existir sin cuenta.
 
 | Rol | Relación con clientes | Finalidad prevista |
 |---|---|---|
-| admin | cliente_id debe ser NULL. | Administración de cuentas y tienda. |
+| admin | cliente_id debe ser NULL. | Administración de tienda y borrado definitivo; no hay panel general de cuentas. |
 | operador | cliente_id debe ser NULL. | Operaciones de la tienda. |
 | cliente | cliente_id obligatorio y único. | Acceso del comprador a sus propios pedidos. |
 
@@ -34,7 +41,7 @@ No se crean cuentas automáticamente para los clientes ya guardados.
 | activo | true por defecto; desactivar conserva el registro. |
 | fecha_creacion | Fecha con zona horaria asignada por PostgreSQL. |
 | fecha_expiracion | NULL para cuentas permanentes; el registro público fija tres horas desde el alta. |
-| cliente_id | Referencia única a clientes.id según el rol. No permite borrar la ficha vinculada. |
+| cliente_id | Referencia única a clientes.id según el rol. La FK restringe el borrado directo; el servicio administrativo elimina explícitamente la cuenta vinculada permitida. |
 
 El correo es único por separado en usuarios y clientes. Una cuenta y su ficha
 pueden compartir correo, pero ese parecido no establece una relación automática.
@@ -43,45 +50,19 @@ exigen contenido en ese campo; el código es quien genera un hash Argon2id váli
 
 ## Instalar o actualizar el esquema
 
-Primero actualizar las dependencias desde la raíz del proyecto:
+La instalación nueva aplica 001, opcionalmente 002 y después 004, 005, 006, 007 y
+008. Una base existente necesita respaldo, diagnóstico y solo las ampliaciones
+faltantes. Seguir el [procedimiento completo](../database/README.md), sin repetir
+archivos por el hecho de actualizar el código.
 
-```bash
-.venv/Scripts/python.exe -m pip install -r requirements.txt
-.venv/Scripts/python.exe -m pip check
-```
-
-Mantener la conexión local en .env y seleccionar phrenetic_dev en pgAdmin.
-DB_PASSWORD es la contraseña del usuario de PostgreSQL. Es distinta de la
-contraseña que se pedirá al crear una cuenta de la aplicación.
-
-**Base nueva:** crear phrenetic_dev y ejecutar, por orden, los archivos completos:
-
-1. database/001_esquema.sql: las cinco tablas comerciales y el trigger de SKU.
-2. database/002_datos_ejemplo.sql: ejemplos ficticios, si se desea practicar con ellos.
-3. database/004_usuarios.sql: añade la sexta tabla, usuarios, sin crear cuentas.
-
-database/003_pruebas_restricciones.sql es una comprobación opcional sobre los datos
-iniciales de ejemplo; no es una actualización necesaria para crear usuarios.
-
-**Base existente con las cinco tablas:** conservar sus registros y ejecutar solo
-database/004_usuarios.sql una vez. No repetir 001 ni volver a cargar 002.
-
-Antes de ejecutar 004, abrir Query Tool desde la base correcta y comprobar:
-
-```sql
-SELECT current_database();
-SELECT to_regclass('public.usuarios') AS tabla_usuarios;
-```
-
-Debe aparecer phrenetic_dev y tabla_usuarios debe ser NULL si falta la ampliación.
-Si usuarios ya existe, no repetir 004: revisar su estructura. El archivo usa
-CREATE TABLE deliberadamente para evitar ocultar una instalación incompatible.
-Ejecutar el archivo completo; debe terminar con COMMIT. Conserva clientes,
-catálogo, pedidos y stock, y añade usuarios vacía.
+004 incorpora usuarios; 008 añade su caducidad y desafios_mfa. La cuenta creada
+con el comando local conserva fecha_expiracion=NULL y es permanente. Las cuentas
+anteriores también se conservan; el registro público crea cuentas de tres horas.
+DB_PASSWORD autentica contra PostgreSQL y es distinta de la contraseña de tienda.
 
 ## Crear una cuenta administradora
 
-Hacerlo después de aplicar 004 a la base indicada por DB_NAME en .env. Desde una
+Hacerlo con el esquema completo hasta 008 en la base indicada por DB_NAME en .env. Desde una
 terminal interactiva en la raíz:
 
 ```bash
@@ -154,3 +135,11 @@ dentro de app/tests/.
 - [Instalación general](../README.md).
 - [Guía SQL](../database/README.md) y [pruebas](pruebas.md).
 - [Diagrama y diccionario](modelo-datos/README.md).
+
+
+## Limpieza de cuentas vencidas
+
+Las cuentas temporales vencidas y sus datos vinculados se eliminan automáticamente;
+las permanentes (fecha_expiracion=NULL), incluida IvanMS, quedan excluidas.
+El bloqueo de acceso sucede al vencer; el borrado depende del proceso y sus
+intervalos. Ver [alcance, configuración y límites](limpieza-temporales.md).

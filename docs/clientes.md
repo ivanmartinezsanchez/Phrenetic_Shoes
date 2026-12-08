@@ -276,5 +276,8 @@ Se verificaron 280 pruebas de clientes, borrado, autenticación, pedidos y
 recorrido Swagger en phrenetic_test. Los casos nuevos comprueban eliminación
 de cuenta y desafíos, rechazo del token antiguo, conservación de otras cuentas
 y administradores, y reversión completa si la devolución de stock no es válida.
-La ampliación requiere añadir DELETE sobre usuarios y desafios_mfa al rol cloud;
-no se ha aplicado ese permiso ni se ha publicado esta ampliación todavía.
+La ampliación se integró en la [PR #95](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/pull/95);
+la revisión publicada se registró el 7 de diciembre en las
+[evidencias cloud](despliegue-evidencias.md). En otra instalación, añadir los
+permisos DELETE sobre usuarios y desafios_mfa al preparar el rol de la API;
+el arranque no concede esos permisos.

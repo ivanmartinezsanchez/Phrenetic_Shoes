@@ -620,3 +620,43 @@ Resultado local del 8 de diciembre de 2026: 33 pruebas correctas en 218,03 s,
 usando --e2e-output. El control final confirmó 16 escenarios y limpieza correcta
 en standard y mail; Docker confirmó que no quedaban sus contenedores, volúmenes
 ni etiquetas de imagen temporales. Aún no se ha ejecutado este job en GitHub.
+
+
+## #47 y limpieza temporal — comprobaciones del 9 de diciembre de 2026
+
+La suite completa pasó 1197 casos en 80,74 segundos en un servidor PostgreSQL
+18.6 Docker y Redis reales, ambos exclusivos del proyecto UUID. Incluye once
+casos nuevos de limpieza: cuentas de personal y desafíos, permanentes y futuras,
+cliente con historial, devolución única, revalidación de caducidad, reserva de
+correo vigente/vencida, conflicto de stock y ciclo del proceso. La consulta CLI
+sin apply y su salida de fallo se comprueban además con dobles, sin base real.
+
+La primera preparación del ensayo no satisfacía los puertos loopback Redis y
+el origen que esperan los tests existentes. Se corrigió el entorno de ejecución,
+sin relajar los permisos de la aplicación. La ejecución posterior pasó completa.
+
+Otro proyecto UUID creó phrenetic_install_check desde template0 y ejecutó 001,
+002, 004, 005, 006, 007 y 008 completos, sin usar el preparador automático para
+esa base. Se añadieron datos ficticios en las tablas técnicas y un pedido;
+pg_dump custom y pg_restore --no-owner --no-acl --single-transaction restauraron
+en phrenetic_restore_check. Las ocho tablas y sus 59 columnas, recuentos,
+funciones, triggers, índices, restricciones y valores de secuencias se contrastaron.
+Siete CHECK y el predicado de un índice cambiaron la forma de convertir arrays
+varchar a text al pasar por pg_dump; solo esas ocho equivalencias explícitas se
+normalizaron. No se ocultaron diferencias generales. El script 003 también pasó
+en la base restaurada, revirtiendo sus datos de prueba. Propietarios y permisos
+no se compararon al omitirse en pg_restore; deben prepararse por separado.
+
+La API real de ese entorno registró una cuenta ficticia, se adelantó únicamente
+su fecha de vencimiento para el ensayo, se comprobó 401 inmediato y después
+la ausencia de la cuenta eliminada por el proceso periódico, sin invocar el
+servicio de borrado manualmente. Esto comprueba el borrado en la API activa;
+la programación cloud aún no está activada.
+
+El HTML/SVG se regeneró y sus 59 campos se contrastaron con los modelos ORM.
+Chromium verificó ocho entidades, controles de foco, ausencia de desbordamientos
+y tarjetas sin superposición en 1440, 768 y 375 píxeles. Capturas revisadas en
+.docker/diagram47. Informes locales en .docker/verification47 y
+.docker/reproduction47; se verificó la limpieza de sus recursos temporales.
+Estos ensayos Docker no modificaron las bases nativas ni cloud. El ensayo no prueba la recuperación
+Neon 18.7 sobre PostgreSQL 18.6; esa limitación anterior sigue documentada.

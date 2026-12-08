@@ -195,3 +195,11 @@ fallback SMTP y sin cambiar remitente o destinatario. Render Free necesita esta
 segunda opción. Configuración y autorización: [Gmail API](gmail-api.md).
 Las credenciales OAuth son distintas de la contraseña de aplicación; la entrega
 real por la API se comprueba después de autorizar la cuenta remitente.
+
+
+## Limpieza de cuentas vencidas
+
+Las cuentas temporales vencidas y sus datos vinculados se eliminan automáticamente;
+las permanentes (fecha_expiracion=NULL), incluida IvanMS, quedan excluidas.
+El bloqueo de acceso sucede al vencer; el borrado depende del proceso y sus
+intervalos. Ver [alcance, configuración y límites](limpieza-temporales.md).

@@ -1,5 +1,9 @@
 # Interfaz web de PhreneticShoes
 
+Para aprender a usar las pantallas, seguir el [manual por roles](manual-uso.md).
+Esta guía desarrolla componentes, comportamiento y comprobaciones de la interfaz.
+
+
 ## Abrir la aplicación
 
 Con el entorno del README preparado, arrancar la API desde la raíz:
@@ -555,7 +559,8 @@ para provocar fallos y duplicados sin interrumpir Redis de desarrollo.
 
 El acceso incluye **Crear una cuenta de 3 horas**, con nombre, correo, teléfono
 opcional, rol y contraseña repetida. Se permite elegir cliente, operador o admin.
-El plazo empieza al registrarse; al vencer se bloquea el acceso sin borrar datos.
+El plazo empieza al registrarse; al vencer se bloquea el acceso y la limpieza
+elimina la cuenta temporal y sus datos vinculados. Los datos compartidos se conservan.
 Las cuentas existentes siguen permanentes. Mi cuenta muestra esa diferencia.
 
 Con MFA activo, después de la contraseña de administrador aparece un formulario
@@ -564,3 +569,6 @@ después de verificarlo se guarda la sesión en memoria. Volver al acceso descar
 el desafío del navegador. No se guardan claves, códigos o JWT en Web Storage.
 Los formularios se adaptan a móvil y tablet y mantienen el estilo PhreneticShoes.
 Configuración y recorrido: [autenticación](autenticacion.md).
+
+
+La frecuencia y el alcance del borrado se explican en [Limpieza temporal](limpieza-temporales.md).

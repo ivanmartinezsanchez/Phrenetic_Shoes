@@ -12,5 +12,5 @@ CREATE TABLE desafios_mfa (
 );
 CREATE INDEX ix_desafios_usuario ON desafios_mfa(usuario_id,creado DESC);
 COMMENT ON COLUMN usuarios.fecha_expiracion IS
-    'NULL: cuenta permanente. Registro público: tres horas, sin borrar historial.';
+    'NULL: cuenta permanente. Registro público: tres horas; limpieza posterior de la cuenta y sus datos vinculados.';
 COMMIT;

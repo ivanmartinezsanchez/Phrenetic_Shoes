@@ -1,10 +1,12 @@
 # Comprobaciones del despliegue de Phrenetic Shoes
 
-Fecha: 1 de diciembre de 2026. Seguimiento: #45.
+Comprobaciones cloud registradas del 1 al 7 de diciembre de 2026 (#45).
+Actualización documental del 8 de diciembre: cierre de #45 y entrega e2e #46.
+Esta actualización no despliega otra revisión ni repite operaciones sobre cloud.
 
 ## Versión y servicios
 
-- Versión desplegada: `5d7a719dd37a1fd691a03e913a446675e10254cb` (PR #91).
+- Última revisión cloud comprobada el 7 de diciembre: `e3aa6cd72f6b14d160ba265ced3e2f381f40abce` (PR #95). La primera comprobación del 1 de diciembre usó `5d7a719dd37a1fd691a03e913a446675e10254cb` (PR #91).
 - Aplicación: https://phrenetic-shoes.onrender.com/app/
 - Swagger: https://phrenetic-shoes.onrender.com/docs
 - Salud HTTP: https://phrenetic-shoes.onrender.com/health
@@ -23,13 +25,19 @@ Se comprobó la base vacía antes de aplicar, en una transacción, los scripts 0
 stock negativo con datos temporales revertidos. Las conexiones verifican el
 certificado y el nombre del servidor (`verify-full`).
 
-Se crearon dos cuentas PostgreSQL de ejecución, sin privilegios administrativos:
+En la preparación inicial se crearon dos cuentas PostgreSQL de ejecución, sin
+privilegios administrativos. La lista siguiente describe los permisos iniciales:
 
 - `phrenetic_api`: SELECT, INSERT y UPDATE de las tablas de negocio y MFA;
  SELECT e INSERT de notificaciones y uso de secuencias. Sin DELETE ni DDL.
 - `phrenetic_mailer`: SELECT de notificaciones y UPDATE de las columnas de
  entrega. Sin acceso a clientes, usuarios, catálogo, inserción o borrado de
  avisos ni modificación de su contenido.
+
+La funcionalidad posterior de borrado definitivo requiere ampliar los permisos
+de la API: consultar el [contrato y GRANT](clientes.md#permisos-del-rol-postgresql-de-la-api)
+de la guía de clientes. No usar la lista inicial como permiso completo de una
+instalación actual.
 
 Se probaron conexiones reales con ambos roles y operaciones permitidas y
 prohibidas. El propietario creó IvanMS mediante entrada local oculta: cuenta
@@ -184,16 +192,24 @@ CLOUD_NOTIFICATIONS_ENABLED. Los nuevos avisos pueden acumularse hasta ejecutar
 el trabajador manualmente. Activar la programación queda pendiente de una
 decisión del propietario; la prueba de hoy no la activa.
 
-## Pendientes antes de cerrar #45
+## Entregas completadas y continuación
 
-- Revisar e integrar esta documentación en la PR #92 y enlazarla como evidencia.
-- Revisar los criterios de la tarjeta contra las comprobaciones registradas antes
- de marcarla como terminada.
+#45 está cerrada: las evidencias se integraron mediante la
+[PR #92](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/pull/92).
 
-## Continuación en #46
+#46 también está cerrada. La [PR #96](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/pull/96)
+incorpora catálogo, pedidos, importes, cancelación, roles, stock insuficiente,
+filtros, paginación, CSV y dos sesiones Chromium con WebSocket. Un segundo entorno
+comprueba MFA y la entrega al buzón simulado. Los informes verifican 16 escenarios
+y la limpieza de ambos entornos. El [workflow de la PR](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/actions/runs/48178996354)
+pasó los checks Docker y navegador; también pasó el check de la API.
 
-Automatizar el recorrido desde navegador en un entorno destinado a pruebas,
-con perfiles adicionales, errores, paginación, CSV y dos pantallas por WebSocket.
-El recorrido manual anterior cubre una sesión administradora; las comprobaciones
-de API y correo no sustituyen esa automatización ni una prueba de carga o una
-auditoría de seguridad.
+Estas pruebas usan Docker, PostgreSQL y Redis exclusivos. No ejecutan esos
+escenarios contra Render ni envían correos a Gmail o Resend. La recepción real
+por Gmail del apartado anterior es una evidencia independiente. Las instrucciones
+y los resultados están en [e2e/README.md](../e2e/README.md) y [pruebas.md](pruebas.md).
+
+#47 consolida los manuales y actualiza la representación del esquema. Permanecen
+como límites operativos el destinatario de pruebas, el programador desactivado
+y la compatibilidad de restauración local no validada. Estos límites no deben
+presentarse como funcionalidades ya resueltas.
