@@ -235,12 +235,23 @@ después: permanecieron iguales, incluida IvanMS. Se observaron cero cuentas
 vencidas restantes y cero desafíos huérfanos. El workflow figura active y la
 variable CLOUD_CLEANUP_ENABLED es true; se programa cada 15 minutos, sin garantía
 de puntualidad de GitHub. Esa verificación no equivale a observar todas las
-futuras ejecuciones del programador.
+futuras ejecuciones del programador; una pasada por calendario se confirmó después.
 
 Tras el despliegue se repitieron lecturas: /health correcto, interfaz nueva,
-OpenAPI disponible y /clientes sin sesión devuelve 401. No se repitió una prueba
-comercial que generara un pedido en producción. La propuesta adicional con cuenta,
-cliente y pedido ficticios y caducidad adelantada fue rechazada por la revisión
-automática por falta de autorización específica para esa prueba live. No se
-ejecutó. La validación de ficha, pedidos, avisos y devolución única se mantiene
-respaldada por los ensayos aislados descritos en [Pruebas](pruebas.md).
+OpenAPI disponible y /clientes sin sesión devuelve 401.
+
+Posteriormente se ejecutó el ensayo adicional autorizado en la web publicada.
+Se registró una cuenta cliente ficticia y se creó un pedido pendiente de una
+unidad de una variante existente. Se adelantó únicamente la fecha de caducidad
+de esa cuenta, comprobando su ID, correo ficticio y condición temporal. El acceso
+se rechazó con 401 y, sin invocar borrado manual, se comprobó la desaparición de
+cuenta, ficha, pedido, detalles y avisos. El stock volvió al valor anterior y la
+huella de las cuentas permanentes permaneció igual. No se creó un desafío MFA
+en este ensayo de rol cliente; sus códigos se cubren en las pruebas aisladas.
+No se contactó con un proveedor de correo durante la prueba.
+
+La [ejecución 48256402493](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/actions/runs/48256402493)
+figura completada correctamente con evento schedule, por lo que también se
+observó una pasada disparada por el calendario. Esto confirma una ejecución,
+no puntualidad garantizada para todas las futuras. El conjunto de ensayos y
+sus límites se detallan en [Pruebas](pruebas.md).

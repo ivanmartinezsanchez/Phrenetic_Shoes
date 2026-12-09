@@ -669,6 +669,9 @@ borrado temporal. Las lecturas de salud, OpenAPI y rechazo sin sesión pasaron.
 La pasada manual del workflow de limpieza eliminó cuatro cuentas vencidas, sin
 fallos; las cuentas permanentes se comprobaron intactas y el programador quedó
 habilitado. Ver [evidencias](despliegue-evidencias.md#limpieza-temporal-publicada--9-de-diciembre-de-2026).
-No se ejecutó el ensayo adicional de crear cuenta/cliente/pedido en producción:
-la revisión automática exigió autorización específica para esa prueba. Los
-recorridos de dependencias y stock se probaron únicamente en el entorno aislado.
+Después se ejecutó, con autorización, el ensayo adicional en producción: cuenta
+cliente y pedido ficticios, caducidad adelantada solo para esa cuenta, 401 al
+vencer y eliminación automática de cuenta/ficha/pedido/detalles/avisos. Se comprobó
+stock restituido y permanentes intactas. No se creó código MFA ni se envió correo
+en ese ensayo. La prueba usó expiración controlada, no una espera real de tres horas.
+También se observó una ejecución schedule correcta (48256402493).
