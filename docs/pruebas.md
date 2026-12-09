@@ -18,15 +18,14 @@ Ejecutar desde la raíz:
 python -m app.db.prepare_tests
 ~~~
 
-La orden crea phrenetic_test cuando falta. En una base vacía aplica 001_esquema.sql, 004_usuarios.sql y 005_cristianvarela.sql; en una base anterior añade usuarios si falta. El resultado esperado es:
+La orden crea phrenetic_test cuando falta. El preparador compartido aplica el esquema comercial 001 y añade usuarios (004), caducidad y MFA (008), notificaciones (006) y reintentos (007) cuando faltan. Finalmente ejecuta la actualización repetible 005. No carga los ejemplos 002. Esta preparación es exclusiva de tests; para desarrollo se sigue el orden SQL del manual de instalación. El resultado esperado es:
 
 ~~~text
-phrenetic_test preparada con sus seis tablas y el trigger de SKU.
+phrenetic_test preparada con el esquema de aplicación, avisos y trigger de SKU.
 ~~~
 
 Se puede repetir para comprobar una instalación ya preparada.
-La orden conserva las tablas existentes y revisa que estén las seis entidades
-y el trigger de SKU. Un esquema incompleto produce un error para su revisión.
+La instalación actual contiene ocho tablas. El preparador conserva las existentes, comprueba el núcleo comercial, el trigger de SKU y la estructura de usuarios, y aplica las ampliaciones que faltan. No es un comparador exhaustivo de todas las restricciones de cualquier esquema alterado manualmente; las pruebas de instalación, modelos y restricciones completan esa comprobación.
 
 La base de pruebas empieza con el esquema. Cada caso prepara sus datos ficticios.
 Los ejemplos de desarrollo de 002_datos_ejemplo.sql se usan en phrenetic_dev.
@@ -114,6 +113,8 @@ concurrencia, filtros e importes históricos. El recorrido manual completo está
 en [la referencia de API](api.md).
 
 ## Pruebas de usuarios y administrador
+
+La cifra y el esquema descritos en el resultado siguiente corresponden a aquella etapa. Para la revisión actual, consultar la [verificación de entrega](verificacion-entrega.md).
 
 - test_usuarios.py: relaciones, unicidad, roles, bajas y respuesta sin hash.
 - test_usuarios_schema.py: instalación nueva, actualización sin perder ventas ni
