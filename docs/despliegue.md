@@ -1,6 +1,20 @@
 # Despliegue gratuito por servicios (#44 y #45)
 
-## Estado y alcance de esta guía
+## Estado actualizado — 9 de diciembre de 2026
+
+Render confirmó Deploy succeeded | Live para el commit 1573197 (PR #97).
+La limpieza temporal usa el proceso de la API y el workflow independiente,
+habilitado mediante CLOUD_CLEANUP_ENABLED=true. La ejecución manual de producción
+eliminó cuatro cuentas vencidas, sin aplazamientos ni fallos; las cuentas
+permanentes se verificaron intactas. La web nueva, /health, OpenAPI y el rechazo
+401 sin sesión se comprobaron por lectura. Ver [evidencias](despliegue-evidencias.md#limpieza-temporal-publicada--9-de-diciembre-de-2026).
+
+El programador de avisos de pedidos sigue siendo independiente de esta limpieza.
+No se ha habilitado aquí el envío periódico de correo. La prueba adicional de
+crear un cliente y pedido ficticios en producción no se ejecutó: requiere una
+autorización específica. Los recorridos de datos vinculados se probaron en Docker.
+
+## Comprobaciones anteriores y alcance
 
 Las comprobaciones cloud registradas hasta el **7 de diciembre de 2026** se
 completaron en #45, cerrada tras integrar la PR #92. La aplicación se publicó en
@@ -10,7 +24,7 @@ reinicio con persistencia, restauración aislada en Neon y entrega real de dos
 avisos de pruebas por Resend. Consultar [las evidencias y sus límites](despliegue-evidencias.md).
 
 El despliegue es manual: fusionar una PR en main no demuestra que esa revisión
-esté publicada. La última revisión cloud registrada es e3aa6cd (PR #95).
+esté publicada. La revisión cloud de aquella comprobación era e3aa6cd (PR #95).
 Las pruebas automatizadas #46 se entregaron en la [PR #96](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/pull/96)
 y usan entornos Docker exclusivos; no sustituyen las comprobaciones cloud.
 

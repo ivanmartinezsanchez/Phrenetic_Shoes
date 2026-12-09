@@ -660,3 +660,15 @@ y tarjetas sin superposición en 1440, 768 y 375 píxeles. Capturas revisadas en
 .docker/reproduction47; se verificó la limpieza de sus recursos temporales.
 Estos ensayos Docker no modificaron las bases nativas ni cloud. El ensayo no prueba la recuperación
 Neon 18.7 sobre PostgreSQL 18.6; esa limitación anterior sigue documentada.
+
+
+## Verificación posterior de publicación — 9 de diciembre de 2026
+
+El commit 1573197 se observó Live en Render y la interfaz muestra el aviso de
+borrado temporal. Las lecturas de salud, OpenAPI y rechazo sin sesión pasaron.
+La pasada manual del workflow de limpieza eliminó cuatro cuentas vencidas, sin
+fallos; las cuentas permanentes se comprobaron intactas y el programador quedó
+habilitado. Ver [evidencias](despliegue-evidencias.md#limpieza-temporal-publicada--9-de-diciembre-de-2026).
+No se ejecutó el ensayo adicional de crear cuenta/cliente/pedido en producción:
+la revisión automática exigió autorización específica para esa prueba. Los
+recorridos de dependencias y stock se probaron únicamente en el entorno aislado.
