@@ -49,12 +49,12 @@ el destino por una base real para practicar. Para probar, usar PostgreSQL aislad
 ## Programación cloud cuando Render duerme
 
 El workflow Limpieza de cuentas temporales permite consulta manual, ejecución
-manual con apply y una programación cada 15 minutos. Permanece desactivada hasta
+manual con apply y una programación cada 15 minutos. Se habilita al
 configurar CLOUD_CLEANUP_ENABLED=true y sus secretos. No depende de activar los
 correos ni necesita claves de Gmail, Resend o JWT. El programador de GitHub puede
 retrasarse: no garantiza un plazo exacto. Los lotes limitan el tiempo de ejecución.
 
-Preparación para la publicación, que no se ha aplicado al redactar esta guía:
+Preparación de una instalación publicada:
 
 1. Crear una cuenta PostgreSQL dedicada, sin privilegios administrativos, con
    contraseña privada. No reutilizar el propietario ni ampliar el trabajador de correo.
@@ -79,3 +79,12 @@ stock devuelto una vez, datos ajenos conservados, cuentas permanentes, cambio de
 caducidad después de seleccionar, avisos reservados y reversión si hay conflicto.
 El ensayo de la API utiliza una expiración controlada y comprueba el borrado real
 por el proceso periódico. Las evidencias están en [Pruebas](pruebas.md).
+
+
+## Estado de la publicación — 9 de diciembre de 2026
+
+La configuración descrita ya se aplicó a la publicación: workflow active,
+CLOUD_CLEANUP_ENABLED=true y credenciales limitadas preparadas. La primera pasada
+manual eliminó cuatro cuentas vencidas sin fallos y conservó las permanentes.
+Render sirve la revisión 1573197, con el proceso periódico de API incluido.
+Las comprobaciones y sus límites están en [evidencias cloud](despliegue-evidencias.md#limpieza-temporal-publicada--9-de-diciembre-de-2026).

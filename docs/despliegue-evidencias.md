@@ -6,7 +6,7 @@ Esta actualización no despliega otra revisión ni repite operaciones sobre clou
 
 ## Versión y servicios
 
-- Última revisión cloud comprobada el 7 de diciembre: `e3aa6cd72f6b14d160ba265ced3e2f381f40abce` (PR #95). La primera comprobación del 1 de diciembre usó `5d7a719dd37a1fd691a03e913a446675e10254cb` (PR #91).
+- Revisión cloud observada el 9 de diciembre: `157319735c298df69cd7cf8006da17193e791b10` (PR #97). El 7 de diciembre se comprobó `e3aa6cd72f6b14d160ba265ced3e2f381f40abce` (PR #95). La primera comprobación del 1 de diciembre usó `5d7a719dd37a1fd691a03e913a446675e10254cb` (PR #91).
 - Aplicación: https://phrenetic-shoes.onrender.com/app/
 - Swagger: https://phrenetic-shoes.onrender.com/docs
 - Salud HTTP: https://phrenetic-shoes.onrender.com/health
@@ -213,3 +213,34 @@ y los resultados están en [e2e/README.md](../e2e/README.md) y [pruebas.md](prue
 como límites operativos el destinatario de pruebas, el programador desactivado
 y la compatibilidad de restauración local no validada. Estos límites no deben
 presentarse como funcionalidades ya resueltas.
+
+
+## Limpieza temporal publicada — 9 de diciembre de 2026
+
+La [PR #97](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/pull/97) pasó los
+checks de API, Docker y navegador y se fusionó. Render confirmó Deploy succeeded |
+Live para [1573197](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/commit/157319735c298df69cd7cf8006da17193e791b10),
+en el despliegue dep-dcc9ajq9lscs73f7bmk0. Se observó el nuevo aviso de borrado en
+Crear una cuenta de 3 horas; después se devolvió la página al acceso.
+
+Antes de la primera limpieza se creó un respaldo custom privado. Se preparó el
+rol phrenetic_cleanup, limitado a lectura, borrado de dependencias y las columnas
+necesarias para bloquear filas y devolver stock; sin DDL ni privilegios administrativos.
+Sus credenciales se guardaron como secretos de Actions, no en el repositorio.
+
+La [ejecución 48188335178](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/actions/runs/48188335178)
+terminó correctamente: cuatro cuentas vencidas eliminadas, cero aplazadas y cero
+fallos. Se comparó una huella privada de las filas de cuentas permanentes antes y
+después: permanecieron iguales, incluida IvanMS. Se observaron cero cuentas
+vencidas restantes y cero desafíos huérfanos. El workflow figura active y la
+variable CLOUD_CLEANUP_ENABLED es true; se programa cada 15 minutos, sin garantía
+de puntualidad de GitHub. Esa verificación no equivale a observar todas las
+futuras ejecuciones del programador.
+
+Tras el despliegue se repitieron lecturas: /health correcto, interfaz nueva,
+OpenAPI disponible y /clientes sin sesión devuelve 401. No se repitió una prueba
+comercial que generara un pedido en producción. La propuesta adicional con cuenta,
+cliente y pedido ficticios y caducidad adelantada fue rechazada por la revisión
+automática por falta de autorización específica para esa prueba live. No se
+ejecutó. La validación de ficha, pedidos, avisos y devolución única se mantiene
+respaldada por los ensayos aislados descritos en [Pruebas](pruebas.md).

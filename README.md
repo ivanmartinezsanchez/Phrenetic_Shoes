@@ -157,7 +157,7 @@ incorpora la comprobación e2e y pasó los tres checks antes de fusionarse.
 - **Docker local:** API/interfaz en http://127.0.0.1:8013/app/, PostgreSQL y Redis
   separados de la instalación nativa. El trabajador de correo es opcional.
   Seguir el [manual Docker](docs/docker.md), incluida la preparación explícita del esquema.
-- **Publicación verificada hasta el 7 de diciembre de 2026:** Render ejecuta
+- **Publicación actualizada el 9 de diciembre de 2026:** Render ejecuta
   API/interfaz; Neon aloja PostgreSQL y Upstash aporta Redis. Ver
   [despliegue](docs/despliegue.md) y [evidencias](docs/despliegue-evidencias.md).
   El commit de GitHub no identifica por sí solo la versión publicada: el despliegue
@@ -165,6 +165,9 @@ incorpora la comprobación e2e y pasó los tres checks antes de fusionarse.
 - **Correo:** el código administrativo usa Gmail API en cloud. Los avisos de
   pedidos se han probado con Resend; la programación permanece desactivada según
   la comprobación registrada. Su activación requiere una decisión independiente.
+- **Cuentas temporales:** limpieza activa en la revisión 1573197 de Render y
+  programador independiente habilitado cada 15 minutos, sujeto a retrasos.
+  Las permanentes, incluida IvanMS, quedan excluidas; ver [evidencias](docs/despliegue-evidencias.md#limpieza-temporal-publicada--9-de-diciembre-de-2026).
 
 ## Índice de documentación
 
@@ -181,8 +184,8 @@ incorpora la comprobación e2e y pasó los tres checks antes de fusionarse.
 El [diagrama y diccionario](docs/modelo-datos/README.md) representan las ocho tablas,
 siete relaciones y 59 campos, incluidos avisos y desafíos MFA. El borrado de cuentas
 temporales se describe en [su guía](docs/limpieza-temporales.md); no elimina datos
-compartidos ni cuentas permanentes. La programación cloud necesita su activación
-separada, además de publicar el código.
+compartidos ni cuentas permanentes. La programación de limpieza cloud está activada en esta publicación; en otras
+instalaciones se prepara por separado, además de publicar el código.
 
 ## Procedencia
 
