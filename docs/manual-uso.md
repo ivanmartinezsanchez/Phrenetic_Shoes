@@ -1,5 +1,7 @@
 # Manual de uso de Phrenetic Shoes
 
+**Demo académica: utiliza únicamente datos ficticios.** Las cuentas nuevas duran tres horas; después se eliminan con sus datos vinculados. El catálogo compartido y las cuentas permanentes se conservan. La elección de roles sirve para demostrar las funcionalidades.
+
 Este manual explica la interfaz. Para instalar, seguir el [README](../README.md);
 para consultar operaciones HTTP, [API](api.md). Los datos usados al confirmar
 operaciones se guardan en la base de esa instalación.
