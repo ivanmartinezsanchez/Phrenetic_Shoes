@@ -27,6 +27,7 @@
         <div class="section-kicker"><span class="status-dot" aria-hidden="true"></span> TU ESPACIO PHRENETIC SHOES</div>
         <h2 id="login-title" tabindex="-1">Bienvenido de nuevo.</h2>
         <p class="muted">Entra en tu cuenta y continúa donde lo dejaste.</p>
+        <p class="notice"><strong>Demo académica: utiliza datos ficticios.</strong> Las cuentas nuevas duran 3 horas; después se eliminan la cuenta y sus datos vinculados. Los datos compartidos del catálogo se conservan.</p>
         <div id="session-notice" class="notice" role="status" hidden></div>
         <form id="login-form" aria-labelledby="login-title" aria-describedby="login-help">
           <fieldset id="login-fields"><legend class="sr-only">Datos de acceso</legend>
@@ -45,7 +46,7 @@
             <label for="registration-name">Nombre</label><input id="registration-name" autocomplete="name" required maxlength="120">
             <label for="registration-email">Correo electrónico</label><input id="registration-email" type="email" autocomplete="email" required maxlength="254">
             <label for="registration-role">Tipo de usuario</label><select id="registration-role"><option value="cliente">Cliente</option><option value="operador">Operador</option><option value="admin">Administrador</option></select>
-            <p class="form-help">Operador y administrador permiten gestionar los datos reales de la tienda. Administrador requiere un código por correo al entrar.</p>
+            <p class="form-help">En esta demo, operador y administrador permiten gestionar los datos compartidos. Utiliza únicamente datos ficticios. Administrador requiere un código por correo al entrar.</p>
             <label for="registration-password">Contraseña (15–128 caracteres)</label><input id="registration-password" type="password" autocomplete="new-password" required minlength="15" maxlength="128">
             <label for="registration-confirm">Repetir contraseña</label><input id="registration-confirm" type="password" autocomplete="new-password" required minlength="15" maxlength="128">
             <p id="registration-error" class="form-error" role="alert" tabindex="-1" hidden></p>
@@ -79,6 +80,7 @@
       <div class="workspace-main">
         <header class="topbar"><button id="menu-button" class="icon-button mobile-only" type="button" aria-label="Abrir menú" aria-controls="mobile-menu" aria-expanded="false">☰</button><a class="wordmark header-brand" href="#inicio" aria-label="PhreneticShoes, inicio"><img class="brand-logo" src="/app/assets/phreneticshoes-logo.png" alt="PhreneticShoes" width="1200" height="1310"></a><span class="topbar-label">TU TIENDA, EN UN VISTAZO</span><div class="session-chip" aria-label="Sesión activa"><span class="status-dot" aria-hidden="true"></span><span>Sesión activa</span></div></header>
         <div class="content-area">
+          <p class="notice"><strong>Demo académica: utiliza datos ficticios.</strong> Las cuentas nuevas duran 3 horas; después se eliminan la cuenta y sus datos vinculados. Los datos compartidos del catálogo se conservan.</p>
           <section id="live-panel" class="live-panel" aria-labelledby="live-title" hidden><div class="live-heading"><div><h2 id="live-title">Actividad de la tienda</h2><p id="live-status" role="status" data-state="waiting">Conectando avisos…</p></div><button id="live-retry" class="button button-secondary" type="button" hidden>Reintentar conexión</button></div><div id="live-pending" class="notice live-pending" hidden><p id="live-pending-text" role="status"></p><button id="live-refresh" class="button button-secondary" type="button">Actualizar datos</button></div><ul id="live-events" class="live-events" aria-label="Últimos cinco avisos autorizados"></ul></section>
 
           <section id="home-panel" aria-labelledby="home-title">

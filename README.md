@@ -1,5 +1,7 @@
 # Phrenetic Shoes
 
+**Demo académica: utiliza únicamente datos ficticios.** Las cuentas nuevas duran tres horas; después se eliminan con sus datos vinculados. El catálogo compartido y las cuentas permanentes se conservan. La elección de roles sirve para demostrar las funcionalidades.
+
 Proyecto individual de **Iván Martínez Sánchez**, inspirado en el proyecto grupal
 del Bootcamp de Inteligencia Artificial. API FastAPI e interfaz web para gestionar
 clientes, catálogo, variantes, existencias y pedidos.
