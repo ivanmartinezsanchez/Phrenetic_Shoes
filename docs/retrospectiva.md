@@ -91,6 +91,7 @@ El código y el historial están en
 [Phrenetic_Shoes](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes) y el trabajo
 se organiza en el [tablero individual](https://github.com/users/ivanmartinezsanchez/projects/3).
 
-La retrospectiva ha sido aprobada para incorporarla al proyecto. La revisión
-de requisitos #48 está en una PR pendiente de fusión.
-La publicación de la versión final y el cierre de #29 siguen pendientes.
+La retrospectiva fue aprobada por el autor e integrada con la revisión de
+requisitos #48 mediante la PR #100. La [guía de entrega](entrega.md) reúne las
+instrucciones y evidencias. La publicación de la versión final y el cierre de
+#29 siguen pendientes.
