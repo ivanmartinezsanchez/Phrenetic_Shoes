@@ -178,7 +178,8 @@ incorpora la comprobación e2e y pasó los tres checks antes de fusionarse.
 | Base de datos | [Instalación y SQL](database/README.md), [diagrama y diccionario](docs/modelo-datos/README.md) |
 | API y arquitectura | [Guía técnica](docs/guia-tecnica.md), [Swagger](docs/api.md), [organización](docs/proyecto.md), [errores](docs/errores-http.md), [logging](docs/logging.md) |
 | Caché, eventos y avisos | [Redis](docs/cache.md), [WebSocket](docs/websockets.md), [integración externa](docs/integracion-externa.md) |
-| Verificación | [Pruebas y evidencias](docs/pruebas.md), [navegador](e2e/README.md), [nivel avanzado](docs/verificacion-avanzado.md), [CI](docs/ci-contenedores.md) |
+| Verificación | [Pruebas y evidencias](docs/pruebas.md), [navegador](e2e/README.md), [nivel avanzado](docs/verificacion-avanzado.md), [revisión de todos los niveles](docs/verificacion-entrega.md), [CI](docs/ci-contenedores.md) |
+| Aprendizaje y cierre | [Retrospectiva del autor](docs/retrospectiva.md) |
 | Operación | [Mantenimiento y recuperación](docs/mantenimiento.md), [Docker](docs/docker.md), [despliegue](docs/despliegue.md), [evidencias cloud](docs/despliegue-evidencias.md) |
 
 El [diagrama y diccionario](docs/modelo-datos/README.md) representan las ocho tablas,
