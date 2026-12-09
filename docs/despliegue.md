@@ -10,9 +10,10 @@ permanentes se verificaron intactas. La web nueva, /health, OpenAPI y el rechazo
 401 sin sesión se comprobaron por lectura. Ver [evidencias](despliegue-evidencias.md#limpieza-temporal-publicada--9-de-diciembre-de-2026).
 
 El programador de avisos de pedidos sigue siendo independiente de esta limpieza.
-No se ha habilitado aquí el envío periódico de correo. La prueba adicional de
-crear un cliente y pedido ficticios en producción no se ejecutó: requiere una
-autorización específica. Los recorridos de datos vinculados se probaron en Docker.
+No se ha habilitado aquí el envío periódico de correo. Después se realizó un
+ensayo autorizado con una cuenta cliente y un pedido ficticios en producción:
+la limpieza retiró sus datos vinculados, devolvió el stock y conservó las
+cuentas permanentes. También consta una ejecución correcta del calendario.
 
 ## Comprobaciones anteriores y alcance
 

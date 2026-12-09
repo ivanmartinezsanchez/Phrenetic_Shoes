@@ -88,3 +88,11 @@ CLOUD_CLEANUP_ENABLED=true y credenciales limitadas preparadas. La primera pasad
 manual eliminó cuatro cuentas vencidas sin fallos y conservó las permanentes.
 Render sirve la revisión 1573197, con el proceso periódico de API incluido.
 Las comprobaciones y sus límites están en [evidencias cloud](despliegue-evidencias.md#limpieza-temporal-publicada--9-de-diciembre-de-2026).
+
+
+También se verificó un ensayo autorizado de cuenta cliente y pedido ficticios en
+la publicación: al adelantar solo su caducidad, la limpieza automática eliminó
+sus registros y devolvió el stock; las permanentes no cambiaron. Se observó una
+[ejecución correcta por calendario](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/actions/runs/48256402493).
+Los detalles y límites están en las evidencias enlazadas; no se garantiza la
+puntualidad de todas las ejecuciones.
