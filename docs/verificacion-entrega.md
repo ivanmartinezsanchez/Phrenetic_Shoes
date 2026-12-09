@@ -7,8 +7,9 @@ Base revisada: `257aa6338afabf25130e89d3b4f039614e973cf1`.
 ## Resultado y alcance
 
 Hay implementación y evidencia de los cuatro niveles técnicos. La entrega global
-todavía no se declara cerrada: falta la retrospectiva personal y la publicación
-de la versión de entrega, previstas en #29. Esta revisión tampoco sustituye una
+todavía no se declara cerrada: la [retrospectiva personal](retrospectiva.md) ya ha
+sido aprobada por el autor e incorporada a esta rama; falta integrar la revisión
+y publicar la versión de entrega, prevista en #29. Esta revisión tampoco sustituye una
 auditoría exhaustiva de seguridad, accesibilidad ni capacidad de producción.
 
 El proyecto es individual. Se conservan historias, prioridad, trabajo en curso,
@@ -27,7 +28,7 @@ identifican implementación, comandos y casos; el estado Done por sí solo no es
 | Esencial | Tres tablas relacionadas; #2, #3, #6 | Ocho tablas, siete relaciones y 59 campos en [SQL](../database/README.md) y [ER/diccionario](modelo-datos/README.md). |
 | Esencial | CRUD; #12–#24 | [Clientes](clientes.md), [productos](productos.md), [variantes/stock](variantes.md), [pedidos](pedidos.md); rutas y servicios en app/api y app/services. Bajas lógicas y transiciones de pedido según su contrato; borrado definitivo de clientes solo para administrador. |
 | Esencial | Tests por endpoint; #9, #28 | [Suite](pruebas.md), app/tests y e2e; respuestas válidas, errores, permisos, rollback y concurrencia. Evidencia CI más abajo; no se afirma un porcentaje de cobertura no medido. |
-| Esencial | Markdown y Kanban; #27 | [Índice de documentación](../README.md#índice-de-documentación), historias y PR en el tablero individual. Retrospectiva pendiente de #29. |
+| Esencial | Markdown y Kanban; #27 | [Índice de documentación](../README.md#índice-de-documentación), historias y PR en el tablero individual. [Retrospectiva aprobada por el autor](retrospectiva.md); cierre #29 pendiente. |
 | Esencial | Variables sensibles; #5 | .env.example, app/config y [guía técnica](guia-tecnica.md); secretos reales fuera de Git. |
 | Esencial | Logging y excepciones; #10, #11 | [Logging](logging.md), [errores HTTP](errores-http.md), test_logging.py y test_exceptions.py. |
 | Medio | Cinco tablas o más | Ocho tablas comerciales y técnicas; [modelo](modelo-datos/README.md), app/models y pruebas de esquema. |
@@ -52,8 +53,8 @@ identifican implementación, comandos y casos; el estado Done por sí solo no es
 | Código | Repositorio GitHub con ramas, PR e historial; revisión base indicada arriba. |
 | Swagger | [Publicado](https://phrenetic-shoes.onrender.com/docs) y comprobado también en entorno aislado. |
 | Suite completa | API y navegadores en jobs distintos; resultados y omisiones explicados abajo. |
-| Retrospectiva | Pendiente: docs/retrospectiva.md en #29. Requiere la experiencia real del autor. |
-| Kanban con historias | [Proyecto 3](https://github.com/users/ivanmartinezsanchez/projects/3); #48 en curso y cierre #29 pendiente. |
+| Retrospectiva | [Documento del autor](retrospectiva.md), aprobado e incorporado a esta rama; pendiente de integración. El cierre de #29 sigue pendiente. |
+| Kanban con historias | [Proyecto 3](https://github.com/users/ivanmartinezsanchez/projects/3); #48 en revisión y cierre #29 pendiente. |
 
 ## Evidencia por revisión
 
@@ -89,6 +90,6 @@ entrega académica se deben descargar únicamente los artefactos ficticios neces
 ## Qué falta para cerrar
 
 1. Revisar e integrar esta PR de #48 y enlazar su ejecución correcta. Hasta entonces esta revisión es trabajo en curso.
-2. En #29, redactar retrospectiva con aprendizajes, dificultades y mejoras del autor. Prepararla puede empezar durante #48; el cierre y publicación final van después de integrar la revisión. Así se evita una dependencia circular entre verificar su existencia y cerrar la entrega.
+2. Integrar la retrospectiva aprobada junto con esta revisión. La preparación del documento de #29 se ha adelantado para verificar los seis entregables; el cierre de esa tarjeta y la publicación final van después de integrar #48.
 3. Corregir el seguimiento #49: no dar por terminada la retrospectiva mediante una casilla conjunta de documentación y Kanban. Actualizar cada requisito con evidencia, no solo con tarjetas cerradas.
 4. Publicar la versión de entrega con sus instrucciones y revisión exacta. Solo entonces declarar completa la entrega global.
