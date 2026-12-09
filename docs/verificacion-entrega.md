@@ -8,8 +8,8 @@ Base revisada: `257aa6338afabf25130e89d3b4f039614e973cf1`.
 
 Hay implementación y evidencia de los cuatro niveles técnicos. La entrega global
 todavía no se declara cerrada: la [retrospectiva personal](retrospectiva.md) ya ha
-sido aprobada por el autor e incorporada a esta rama; falta integrar la revisión
-y publicar la versión de entrega, prevista en #29. Esta revisión tampoco sustituye una
+sido aprobada por el autor e integrada mediante la PR #100; falta publicar
+la versión de entrega, prevista en #29. Esta revisión tampoco sustituye una
 auditoría exhaustiva de seguridad, accesibilidad ni capacidad de producción.
 
 El proyecto es individual. Se conservan historias, prioridad, trabajo en curso,
@@ -53,8 +53,8 @@ identifican implementación, comandos y casos; el estado Done por sí solo no es
 | Código | Repositorio GitHub con ramas, PR e historial; revisión base indicada arriba. |
 | Swagger | [Publicado](https://phrenetic-shoes.onrender.com/docs) y comprobado también en entorno aislado. |
 | Suite completa | API y navegadores en jobs distintos; resultados y omisiones explicados abajo. |
-| Retrospectiva | [Documento del autor](retrospectiva.md), aprobado e incorporado a esta rama; pendiente de integración. El cierre de #29 sigue pendiente. |
-| Kanban con historias | [Proyecto 3](https://github.com/users/ivanmartinezsanchez/projects/3); #48 en revisión y cierre #29 pendiente. |
+| Retrospectiva | [Documento del autor](retrospectiva.md), aprobado e integrado mediante la PR #100. El cierre de #29 sigue pendiente. |
+| Kanban con historias | [Proyecto 3](https://github.com/users/ivanmartinezsanchez/projects/3); #48 cerrada y cierre #29 pendiente. |
 
 ## Evidencia por revisión
 
@@ -87,9 +87,15 @@ entrega académica se deben descargar únicamente los artefactos ficticios neces
 - Precios compartidos por modelo; importes históricos por línea. Subtotal y total se calculan, no son columnas persistidas. No se han añadido pagos, transporte ni facturación fiscal.
 - La restauración Neon 18.7 a PostgreSQL local 18.6 no quedó validada. Sí se comprobó en un destino Neon 18.7 aislado; roles y permisos se preparan aparte.
 
-## Qué falta para cerrar
+## Estado del cierre
 
-1. Revisar e integrar esta PR de #48 y enlazar su ejecución correcta. Hasta entonces esta revisión es trabajo en curso.
-2. Integrar la retrospectiva aprobada junto con esta revisión. La preparación del documento de #29 se ha adelantado para verificar los seis entregables; el cierre de esa tarjeta y la publicación final van después de integrar #48.
-3. Corregir el seguimiento #49: no dar por terminada la retrospectiva mediante una casilla conjunta de documentación y Kanban. Actualizar cada requisito con evidencia, no solo con tarjetas cerradas.
-4. Publicar la versión de entrega con sus instrucciones y revisión exacta. Solo entonces declarar completa la entrega global.
+La revisión y la retrospectiva se integraron mediante la PR #100, commit
+`bb3df5bc00f4febf7199c4714c9bafad1f86498d`. Sus ejecuciones en main también
+pasaron: [API](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/actions/runs/48333467766)
+y [Docker/navegador](https://github.com/ivanmartinezsanchez/Phrenetic_Shoes/actions/runs/48333467909).
+#48 está cerrada y #49 registra el seguimiento técnico actualizado.
+
+La [guía de entrega](entrega.md) reúne instalación, demostración, evidencias y
+límites. #29 prepara la primera release v1.0.0; la integración de su rama y la
+publicación de la etiqueta siguen pendientes. La entrega global no se declara
+publicada hasta comprobar esa release.
